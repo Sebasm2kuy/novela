@@ -1,0 +1,1607 @@
+<!DOCTYPE html>
+<html lang="es" data-tema="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Estudio Copo de Nieve — Escribe tu novela en 10 pasos</title>
+<meta name="description" content="Aplicación 100% estática para escribir novelas con el Método Copo de Nieve (Snowflake Method) en 10 pasos, con IA integrada y guardado automático en tu navegador.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20viewBox='0%200%20100%20100'%3E%3Ctext%20y='.9em'%20font-size='90'%3E%E2%9D%84%EF%B8%8F%3C/text%3E%3C/svg%3E">
+<style>
+:root{
+  --radius:16px;
+  --radius-s:10px;
+  --fuente-ui: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  --fuente-prosa: Georgia, "Iowan Old Style", "Times New Roman", serif;
+}
+[data-tema="dark"]{
+  --bg:#0d0f16;
+  --fondo-grad:radial-gradient(1100px 520px at 82% -8%, rgba(139,124,248,.16), transparent 60%);
+  --panel:#141824; --panel-2:#1b2030; --panel-3:#232a3c;
+  --borde:#2a3047; --texto:#e9ebf3; --texto-suave:#9aa2b8;
+  --acento:#8b7cf8; --acento-fuerte:#a78bfa;
+  --exito:#34d399; --error:#f87171; --aviso:#fbbf24;
+  --sombra:0 14px 40px rgba(0,0,0,.4);
+  --foco:rgba(139,124,248,.20);
+}
+[data-tema="light"]{
+  --bg:#f3f5fb;
+  --fondo-grad:radial-gradient(1100px 520px at 82% -8%, rgba(108,92,231,.12), transparent 60%);
+  --panel:#ffffff; --panel-2:#f6f7fd; --panel-3:#eceef8;
+  --borde:#e1e5f2; --texto:#232838; --texto-suave:#5f6679;
+  --acento:#6c5ce7; --acento-fuerte:#8b7cf8;
+  --exito:#0e9f6e; --error:#dc2626; --aviso:#b45309;
+  --sombra:0 10px 28px rgba(40,40,80,.10);
+  --foco:rgba(108,92,231,.18);
+}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{
+  margin:0; color:var(--texto); font-family:var(--fuente-ui); font-size:15px; line-height:1.55;
+  background-color:var(--bg); background-image:var(--fondo-grad); background-attachment:fixed;
+  transition:background-color .3s, color .3s;
+}
+::selection{background:var(--acento); color:#fff}
+
+/* ---------- Cabecera ---------- */
+.topbar{
+  position:sticky; top:0; z-index:50;
+  display:flex; align-items:center; justify-content:space-between; gap:12px; flex-wrap:wrap;
+  padding:10px 18px; background:var(--panel); border-bottom:1px solid var(--borde);
+}
+.marca{display:flex; align-items:center; gap:10px}
+.logo{font-size:26px; filter:drop-shadow(0 2px 6px rgba(139,124,248,.5))}
+.marca-nombre{font-weight:800; font-size:16px; letter-spacing:.2px}
+.marca-sub{font-size:11.5px; color:var(--texto-suave)}
+.acciones{display:flex; align-items:center; gap:8px; flex-wrap:wrap}
+.estado-guardado{font-size:12px; font-weight:600; color:var(--exito); opacity:0; transition:opacity .35s; white-space:nowrap}
+.estado-guardado.visible{opacity:1}
+
+/* ---------- Botones ---------- */
+.btn{
+  display:inline-flex; align-items:center; gap:7px; padding:8px 13px; border-radius:var(--radius-s);
+  border:1px solid var(--borde); background:var(--panel-2); color:var(--texto);
+  cursor:pointer; font-size:13.5px; font-weight:600; font-family:inherit; white-space:nowrap;
+  transition:border-color .15s, transform .15s, box-shadow .15s, background .15s;
+}
+.btn:hover:not(:disabled){border-color:var(--acento); transform:translateY(-1px)}
+.btn:active:not(:disabled){transform:translateY(0)}
+.btn:disabled{opacity:.55; cursor:not-allowed}
+.btn-ia{
+  background:linear-gradient(135deg, var(--acento), var(--acento-fuerte));
+  color:#fff; border:none; box-shadow:0 4px 16px rgba(124,108,240,.35);
+}
+.btn-ia:hover:not(:disabled){box-shadow:0 6px 20px rgba(124,108,240,.5); border:none}
+.btn-mini{padding:5px 10px; font-size:12.5px; border-radius:8px}
+.btn-icono{
+  background:none; border:1px solid var(--borde); border-radius:8px; width:30px; height:30px;
+  display:inline-grid; place-items:center; cursor:pointer; color:var(--texto-suave); font-size:13px; flex-shrink:0;
+}
+.btn-icono:hover:not(:disabled){color:var(--texto); border-color:var(--acento)}
+.btn-icono:disabled{opacity:.35; cursor:default}
+.btn-icono.borrar:hover:not(:disabled){color:var(--error); border-color:var(--error)}
+.spin{
+  width:12px; height:12px; border:2px solid rgba(255,255,255,.35); border-top-color:#fff;
+  border-radius:50%; display:inline-block; animation:girar .8s linear infinite; flex-shrink:0;
+}
+@keyframes girar{to{transform:rotate(360deg)}}
+
+/* ---------- Menú desplegable (descargar novela) ---------- */
+.desplegable{position:relative}
+.menu-desplegable{
+  display:none; position:absolute; right:0; top:calc(100% + 6px); min-width:230px; z-index:60;
+  background:var(--panel); border:1px solid var(--borde); border-radius:12px;
+  box-shadow:var(--sombra); overflow:hidden;
+}
+.menu-desplegable.abierto{display:block; animation:aparecer .18s ease}
+.menu-desplegable button{
+  display:block; width:100%; text-align:left; padding:11px 15px; background:none;
+  border:none; color:var(--texto); cursor:pointer; font-size:13.5px; font-family:inherit;
+}
+.menu-desplegable button:hover{background:var(--panel-2)}
+
+/* ---------- Layout ---------- */
+.layout{display:flex; align-items:flex-start; min-height:calc(100vh - 60px)}
+.sidebar{
+  width:262px; flex-shrink:0; position:sticky; top:60px;
+  height:calc(100vh - 60px); overflow-y:auto;
+  padding:16px 12px 24px; background:var(--panel); border-right:1px solid var(--borde);
+}
+.principal{flex:1; min-width:0; width:100%; max-width:920px; margin:0 auto; padding:30px 22px 90px}
+
+/* ---------- Progreso ---------- */
+.progreso{margin-bottom:14px}
+.progreso-txt{font-size:11.5px; font-weight:700; letter-spacing:.6px; text-transform:uppercase; color:var(--texto-suave); margin-bottom:7px}
+.barra{height:6px; background:var(--panel-3); border-radius:999px; overflow:hidden}
+#barra-progreso{height:100%; width:0; border-radius:999px; background:linear-gradient(90deg, var(--acento), var(--acento-fuerte)); transition:width .4s}
+
+/* ---------- Lista de pasos ---------- */
+.paso-item{
+  display:flex; align-items:center; gap:10px; padding:9px 11px; margin-bottom:4px;
+  border-radius:var(--radius-s); cursor:pointer; border:1px solid transparent; color:var(--texto-suave);
+  transition:background .15s, border-color .15s, color .15s;
+}
+.paso-item:hover{background:var(--panel-2); color:var(--texto)}
+.paso-item.activo{background:var(--panel-2); color:var(--texto); border-color:var(--acento)}
+.paso-num{
+  width:26px; height:26px; border-radius:50%; flex-shrink:0; display:grid; place-items:center;
+  font-size:12.5px; font-weight:700; background:var(--panel-3); border:1px solid var(--borde);
+}
+.paso-item.hecho .paso-num{background:var(--exito); border-color:var(--exito); color:#fff}
+.paso-txt{min-width:0}
+.paso-titulo{font-size:13.5px; font-weight:600; line-height:1.3}
+.paso-sub{font-size:11px; line-height:1.3; opacity:.8}
+.paso-check{margin-left:auto; font-size:14px; font-weight:800; color:var(--exito)}
+.paso-item.hecho .paso-check::after{content:'✓'}
+.sidebar-pie{margin-top:18px; font-size:11.5px; color:var(--texto-suave); line-height:1.7; opacity:.85}
+
+/* ---------- Secciones ---------- */
+.seccion-paso{display:none}
+.seccion-paso.visible{display:block; animation:aparecer .25s ease}
+@keyframes aparecer{from{opacity:0; transform:translateY(8px)}to{opacity:1; transform:none}}
+.cab-paso h2{margin:0 0 6px; font-size:clamp(1.25rem, 3vw, 1.65rem); line-height:1.3}
+.cab-num{
+  display:inline-block; vertical-align:middle; margin-right:10px; padding:3px 12px; border-radius:999px;
+  font-size:.58em; font-weight:800; letter-spacing:.8px; text-transform:uppercase; color:#fff;
+  background:linear-gradient(135deg, var(--acento), var(--acento-fuerte));
+}
+.cab-desc{color:var(--texto-suave); margin:0 0 20px; max-width:680px; font-size:14px}
+.card{
+  background:var(--panel); border:1px solid var(--borde); border-radius:var(--radius);
+  padding:18px; box-shadow:var(--sombra); margin-bottom:16px;
+}
+.card.vacio{color:var(--texto-suave); text-align:center; font-style:italic}
+.card.contexto{border-left:4px solid var(--acento)}
+.ctx-txt{margin:0; font-family:var(--fuente-prosa); font-size:15px; line-height:1.65}
+.ctx-mini{font-size:13px; color:var(--texto-suave); margin-bottom:12px; line-height:1.6}
+.etq{display:block; font-weight:700; font-size:12.5px; letter-spacing:.4px; color:var(--texto-suave); margin-bottom:7px; text-transform:uppercase}
+.mini{font-size:12.5px; color:var(--texto-suave)}
+.pendiente{color:var(--aviso); font-size:13px; margin:10px 0 0; font-weight:600}
+.fila-botones{display:flex; align-items:center; gap:10px; flex-wrap:wrap; margin-top:14px}
+
+/* ---------- Campos ---------- */
+textarea, input[type="text"], select{
+  width:100%; background:var(--panel-2); border:1px solid var(--borde); border-radius:var(--radius-s);
+  color:var(--texto); padding:11px 13px; font-size:14.5px; font-family:inherit; line-height:1.55;
+  resize:vertical; transition:border-color .15s, box-shadow .15s;
+}
+textarea:focus, input[type="text"]:focus, select:focus{
+  outline:none; border-color:var(--acento); box-shadow:0 0 0 3px var(--foco);
+}
+textarea.prosa{font-family:var(--fuente-prosa); font-size:16px; line-height:1.75}
+label{font-size:12px; color:var(--texto-suave); display:block; margin:9px 0 4px; font-weight:600}
+
+/* ---------- Paso 1: opciones ---------- */
+.lista-opciones{margin-top:12px; display:flex; flex-direction:column; gap:10px}
+.opcion{
+  display:flex; align-items:center; gap:12px; padding:13px 15px; cursor:pointer;
+  border:1px dashed var(--borde); border-radius:12px; background:var(--panel-2);
+  transition:border-color .15s, transform .15s;
+}
+.opcion:hover{border-color:var(--acento); transform:translateY(-1px)}
+.opcion-txt{flex:1; font-family:var(--fuente-prosa); font-size:15px; line-height:1.6}
+.usar-hint{font-size:12px; font-weight:700; color:var(--acento); white-space:nowrap}
+
+/* ---------- Paso 3: fichas ---------- */
+.ficha-cab{display:flex; align-items:center; gap:10px; margin-bottom:4px}
+.ficha-cab .inp-nombre{font-weight:700; font-size:16px}
+.ficha-grid, .escena-grid{display:grid; grid-template-columns:repeat(2, minmax(0,1fr)); gap:2px 14px}
+
+/* ---------- Paso 5/7: pestañas ---------- */
+.tabs{display:flex; gap:8px; flex-wrap:wrap; margin-bottom:14px}
+.tab{
+  padding:7px 15px; border-radius:999px; border:1px solid var(--borde); background:var(--panel-2);
+  color:var(--texto-suave); cursor:pointer; font-size:13px; font-weight:600; font-family:inherit;
+  max-width:230px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;
+  transition:border-color .15s, background .15s, color .15s;
+}
+.tab:hover{border-color:var(--acento); color:var(--texto)}
+.tab.activa{background:var(--acento); border-color:var(--acento); color:#fff}
+
+/* ---------- Paso 8: escenas ---------- */
+.escena-cab{display:flex; align-items:center; gap:10px; margin-bottom:2px}
+.escena-num{
+  width:30px; height:30px; flex-shrink:0; border-radius:9px; display:grid; place-items:center;
+  font-weight:800; font-size:14px; color:#fff; background:linear-gradient(135deg, var(--acento), var(--acento-fuerte));
+}
+.escena-controles{margin-left:auto; display:flex; gap:6px}
+.chips-escenas{display:flex; gap:8px; flex-wrap:wrap}
+.chip{
+  padding:7px 13px; border-radius:999px; border:1px solid var(--borde); background:var(--panel-2);
+  color:var(--texto); cursor:pointer; font-size:12.5px; font-family:inherit;
+  max-width:270px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;
+  transition:border-color .15s, background .15s, color .15s;
+}
+.chip:hover{border-color:var(--acento)}
+.chip.activa{background:var(--acento); border-color:var(--acento); color:#fff; font-weight:700}
+
+/* ---------- Paso 10: capítulos ---------- */
+.cap-cab{display:flex; align-items:center; gap:10px}
+.cap-num{
+  flex-shrink:0; font-size:11px; font-weight:800; letter-spacing:.6px; text-transform:uppercase;
+  color:var(--acento); background:var(--panel-2); border:1px solid var(--borde);
+  border-radius:8px; padding:6px 10px; white-space:nowrap;
+}
+.cap-fila{max-width:460px}
+.cap-contenido{margin-top:4px}
+
+/* ---------- Toasts ---------- */
+#toasts{position:fixed; bottom:16px; right:16px; z-index:100; display:flex; flex-direction:column; gap:10px; max-width:min(360px, calc(100vw - 32px))}
+.toast{
+  background:var(--panel); border:1px solid var(--borde); border-left:4px solid var(--acento);
+  border-radius:12px; padding:12px 15px; box-shadow:var(--sombra); font-size:13.5px; line-height:1.5;
+  animation:aparecer .2s ease; transition:opacity .4s;
+}
+.toast.ok{border-left-color:var(--exito)}
+.toast.error{border-left-color:var(--error)}
+.toast .btn{margin-top:9px}
+
+/* ---------- Scrollbars ---------- */
+.sidebar::-webkit-scrollbar, #sidebar-lista::-webkit-scrollbar{height:6px; width:6px}
+.sidebar::-webkit-scrollbar-thumb, #sidebar-lista::-webkit-scrollbar-thumb{background:var(--panel-3); border-radius:999px}
+
+/* ---------- Responsive ---------- */
+@media (max-width: 900px){
+  .layout{flex-direction:column; align-items:stretch}
+  .sidebar{width:100%; position:static; height:auto; border-right:none; border-bottom:1px solid var(--borde); padding:10px 14px 12px}
+  #sidebar-lista{display:flex; gap:8px; overflow-x:auto; padding-bottom:4px; -webkit-overflow-scrolling:touch}
+  .paso-item{flex-shrink:0; min-width:170px; margin-bottom:0}
+  .paso-sub{display:none}
+  .paso-check{display:none}
+  .sidebar-pie{display:none}
+  .principal{padding:22px 16px 80px}
+}
+@media (max-width: 560px){
+  .marca-sub{display:none}
+  .btn{padding:7px 10px; font-size:12.5px}
+  .acciones{gap:6px}
+  .ficha-grid, .escena-grid{grid-template-columns:1fr}
+  .card{padding:15px}
+}
+</style>
+</head>
+<body>
+<header class="topbar">
+  <div class="marca">
+    <span class="logo">❄️</span>
+    <div>
+      <div class="marca-nombre">Estudio Copo de Nieve</div>
+      <div class="marca-sub">Escribe tu novela en 10 pasos · Método Snowflake</div>
+    </div>
+  </div>
+  <div class="acciones">
+    <span id="estado-guardado" class="estado-guardado">✓ Guardado</span>
+    <button class="btn" id="btnExportar" title="Guarda TODO tu proyecto (los 10 pasos) en un archivo .json para llevarlo a otro dispositivo">⬇️ Exportar Proyecto (.json)</button>
+    <button class="btn" id="btnImportar" title="Carga aquí un archivo .json exportado antes (sin nube, de PC a móvil y viceversa)">📂 Importar Proyecto (.json)</button>
+    <div class="desplegable">
+      <button class="btn" id="btnDescargar" title="Descarga tu novela terminada como texto">📖 Descargar Novela (.md / .txt) ▾</button>
+      <div class="menu-desplegable" id="menu-descarga">
+        <button id="descargar-md">📝 Formato Markdown (.md)</button>
+        <button id="descargar-txt">📄 Texto plano (.txt)</button>
+      </div>
+    </div>
+    <button class="btn" id="btnTema" title="Cambiar entre tema oscuro y claro">☀️ Tema claro</button>
+  </div>
+</header>
+<input type="file" id="archivo-importar" accept=".json,application/json" hidden>
+<div class="layout">
+  <aside class="sidebar">
+    <div class="progreso">
+      <div class="progreso-txt"><span id="texto-progreso">0/10 pasos</span></div>
+      <div class="barra"><div id="barra-progreso"></div></div>
+    </div>
+    <nav id="sidebar-lista" aria-label="Pasos del método Copo de Nieve"></nav>
+    <div class="sidebar-pie">Los 10 pasos del Método Copo de Nieve<br>(Randy Ingermanson).<br><br>🔒 Todo se guarda automáticamente<br>en tu navegador (localStorage).</div>
+  </aside>
+  <main class="principal">
+    <section id="paso1" class="seccion-paso"></section>
+    <section id="paso2" class="seccion-paso"></section>
+    <section id="paso3" class="seccion-paso"></section>
+    <section id="paso4" class="seccion-paso"></section>
+    <section id="paso5" class="seccion-paso"></section>
+    <section id="paso6" class="seccion-paso"></section>
+    <section id="paso7" class="seccion-paso"></section>
+    <section id="paso8" class="seccion-paso"></section>
+    <section id="paso9" class="seccion-paso"></section>
+    <section id="paso10" class="seccion-paso"></section>
+  </main>
+</div>
+<div id="toasts" aria-live="polite"></div>
+<script>
+'use strict';
+
+/* ============================================================
+   ❄️ ESTUDIO COPO DE NIEVE — 100% frontend, sin backend.
+   Método Copo de Nieve (Randy Ingermanson) en 10 pasos.
+   Todo se guarda en localStorage; la IA se llama directamente
+   desde el navegador a text.pollinations.ai (compatible CORS).
+   ============================================================ */
+
+const CLAVE = 'snowflake_novel_studio_v1';
+
+const PASOS = [
+  { n: 1,  titulo: 'La Premisa',            sub: '1 frase gancho' },
+  { n: 2,  titulo: 'El Párrafo',            sub: '5 oraciones' },
+  { n: 3,  titulo: 'Personajes',            sub: 'Fichas principales' },
+  { n: 4,  titulo: 'Sinopsis',              sub: '5 párrafos' },
+  { n: 5,  titulo: 'Sinopsis por personaje',sub: 'Arcos · 1 pág.' },
+  { n: 6,  titulo: 'Sinopsis larga',        sub: '4 páginas · actos' },
+  { n: 7,  titulo: 'Biblia de personajes',  sub: 'Ficha profunda' },
+  { n: 8,  titulo: 'Tabla de escenas',      sub: 'Lista reordenable' },
+  { n: 9,  titulo: 'Desarrollo de escenas', sub: 'Borradores' },
+  { n: 10, titulo: 'Manuscrito final',      sub: 'Prosa literaria' }
+];
+
+const SYS_BASE = 'Eres un editor literario profesional y asistente de escritura experto en el Método Copo de Nieve (Snowflake Method) de Randy Ingermanson. Escribes siempre en español, con creatividad y calidad literaria. Respondes ÚNICAMENTE con el contenido solicitado, sin saludos, sin explicaciones adicionales y sin comentarios sobre lo que haces.';
+
+const ESTADO_INICIAL = {
+  version: 1,
+  tema: 'dark',
+  pasoActual: 1,
+  p1:  { idea: '', premisa: '', opciones: [] },
+  p2:  { parrafo: '' },
+  p3:  { personajes: [] },
+  p4:  { sinopsis: '' },
+  p5:  { arcos: {} },
+  p6:  { sinopsis: '' },
+  p7:  { biblias: {} },
+  p8:  { escenas: [] },
+  p9:  { borradores: {} },
+  p10: { capitulos: [] }
+};
+
+/* ---------- Utilidades ---------- */
+const $ = sel => document.querySelector(sel);
+const clonar = o => JSON.parse(JSON.stringify(o));
+const uid = () => 'id' + Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
+const numPalabras = t => { const s = String(t || '').trim(); return s ? s.split(/\s+/).length : 0; };
+const esc = s => String(s === undefined || s === null ? '' : s)
+  .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+  .replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+
+function quitarFences(t) { return String(t || '').replace(/```[a-zA-Z]*\s*/g, '').replace(/```/g, '').trim(); }
+function limpiarRespuesta(t) {
+  let s = String(t || '').trim();
+  s = s.replace(/^```[a-zA-Z]*\s*/, '').replace(/```\s*$/, '').trim();
+  return s;
+}
+function limpiarMd(s) { return String(s || '').replace(/\*\*/g, '').replace(/^#+\s*/, '').trim(); }
+function campoDe(bloque, pat) {
+  const re = new RegExp('(?:^|\\n)\\s*(?:[-*•]\\s*)?\\**\\s*(?:' + pat + ')\\s*[:：]\\s*([^\\n]*)', 'i');
+  const m = bloque.match(re);
+  return m ? limpiarMd(m[1]) : '';
+}
+function campoMultilinea(bloque, pat) {
+  const re = new RegExp('(?:^|\\n)\\s*(?:[-*•]\\s*)?\\**\\s*(?:' + pat + ')\\s*[:：]\\s*([\\s\\S]*?)(?=\\n\\s*(?:[-*•]\\s*)?\\**\\s*(?:rol|objetivo|conflicto|epifan|nombre|personaje)\\s*[:：]|$)', 'i');
+  const m = bloque.match(re);
+  return m ? limpiarMd(m[1]) : '';
+}
+
+/* ---------- Estado y guardado automático ---------- */
+let estado = cargarEstado();
+
+function estadoBase() { return clonar(ESTADO_INICIAL); }
+
+function normalizar(dato) {
+  const base = estadoBase();
+  if (!dato || typeof dato !== 'object') return base;
+  for (const k of Object.keys(base)) {
+    const v = dato[k];
+    if (v === undefined || v === null) continue;
+    if (Array.isArray(base[k])) { if (Array.isArray(v)) base[k] = v; }
+    else if (typeof base[k] === 'object') { if (typeof v === 'object') base[k] = Object.assign({}, base[k], v); }
+    else base[k] = v;
+  }
+  return base;
+}
+
+function repararEstado(obj) {
+  const st = obj || estado;
+  const txt = v => String(v === undefined || v === null ? '' : v);
+  if (!Array.isArray(st.p3.personajes)) st.p3.personajes = [];
+  if (!Array.isArray(st.p8.escenas)) st.p8.escenas = [];
+  if (!Array.isArray(st.p10.capitulos)) st.p10.capitulos = [];
+  if (!st.p5.arcos || typeof st.p5.arcos !== 'object') st.p5.arcos = {};
+  if (!st.p7.biblias || typeof st.p7.biblias !== 'object') st.p7.biblias = {};
+  if (!st.p9.borradores || typeof st.p9.borradores !== 'object') st.p9.borradores = {};
+  if (!Array.isArray(st.p1.opciones)) st.p1.opciones = [];
+  for (const p of st.p3.personajes) {
+    p.id = p.id || uid();
+    p.nombre = txt(p.nombre); p.rol = txt(p.rol); p.objetivo = txt(p.objetivo);
+    p.conflicto = txt(p.conflicto); p.epifania = txt(p.epifania); p.resumen = txt(p.resumen);
+  }
+  for (const e of st.p8.escenas) {
+    e.id = e.id || uid();
+    e.capitulo = txt(e.capitulo); e.pov = txt(e.pov); e.resumen = txt(e.resumen); e.conflicto = txt(e.conflicto);
+  }
+  for (const c of st.p10.capitulos) {
+    c.id = c.id || uid();
+    c.titulo = txt(c.titulo); c.escenaId = txt(c.escenaId); c.contenido = txt(c.contenido);
+  }
+  if ([1,2,3,4,5,6,7,8,9,10].indexOf(st.pasoActual) === -1) st.pasoActual = 1;
+  if (st.tema !== 'light' && st.tema !== 'dark') st.tema = 'dark';
+}
+
+function cargarEstado() {
+  let e = estadoBase();
+  try {
+    const raw = localStorage.getItem(CLAVE);
+    if (raw) e = normalizar(JSON.parse(raw));
+  } catch (e2) { /* estado corrupto o almacenamiento bloqueado: empezar de cero en silencio */ }
+  repararEstado(e);
+  return e;
+}
+
+let temporizadorGuardado = null;
+function guardar() {
+  try {
+    localStorage.setItem(CLAVE, JSON.stringify(estado));
+  } catch (e) { /* modo privado o cuota llena: no interrumpir al usuario */ }
+  clearTimeout(temporizadorGuardado);
+  temporizadorGuardado = setTimeout(indicarGuardado, 120);
+  actualizarProgreso();
+}
+
+function indicarGuardado() {
+  const el = $('#estado-guardado');
+  if (!el) return;
+  el.classList.add('visible');
+  clearTimeout(indicarGuardado._t);
+  indicarGuardado._t = setTimeout(() => el.classList.remove('visible'), 1800);
+}
+
+/* ---------- Accesos rápidos al estado ---------- */
+const personajes = () => estado.p3.personajes;
+const escenas = () => estado.p8.escenas;
+function charPorNombre(nombre) {
+  const n = String(nombre || '').trim().toLowerCase();
+  if (!n) return null;
+  return personajes().find(p => p.nombre.trim().toLowerCase() === n) || null;
+}
+function contextoPersonajes() {
+  return personajes().map(p =>
+    '- ' + (p.nombre || '(sin nombre)') + ' — rol: ' + (p.rol || '—') +
+    '; objetivo: ' + (p.objetivo || '—') + '; conflicto: ' + (p.conflicto || '—') +
+    '; epifanía: ' + (p.epifania || '—')
+  ).join('\n') || '(sin personajes definidos)';
+}
+
+/* ============================================================
+   IA — llamada directa desde el navegador a text.pollinations.ai
+   - 30 s máximo por intento (AbortController)
+   - Si falla o tarda, reintenta UNA vez en silencio con "mistral"
+   - Si también falla, se muestra un aviso amigable con "Reintentar"
+   ============================================================ */
+async function llamarIA(systemPrompt, userPrompt) {
+  const intento = async (model) => {
+    const controlador = new AbortController();
+    const temporizador = setTimeout(() => controlador.abort(), 30000);
+    try {
+      const respuesta = await fetch('https://text.pollinations.ai/', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          messages: [
+            { role: 'system', content: systemPrompt },
+            { role: 'user', content: userPrompt }
+          ],
+          model: model,
+          seed: Math.floor(Math.random() * 100000)
+        }),
+        signal: controlador.signal
+      });
+      if (!respuesta.ok) throw new Error('HTTP ' + respuesta.status);
+      const texto = await respuesta.text();
+      if (!texto || !texto.trim()) throw new Error('respuesta vacía');
+      return texto.trim();
+    } finally {
+      clearTimeout(temporizador);
+    }
+  };
+  try {
+    return await intento('openai');
+  } catch (e1) {
+    /* Reintento automático y silencioso con mistral */
+    try {
+      return await intento('mistral');
+    } catch (e2) {
+      return null;
+    }
+  }
+}
+
+/* Envoltorio con estado de carga, errores amigables y botón "Reintentar" */
+let ultimaAccion = null;
+async function generar(systemPrompt, userPrompt, alListo, btn, msgOk) {
+  const original = btn ? btn.innerHTML : null;
+  ultimaAccion = () => generar(systemPrompt, userPrompt, alListo, btn, msgOk);
+  if (btn) { btn.disabled = true; btn.innerHTML = '<span class="spin"></span> Generando…'; }
+  const texto = await llamarIA(systemPrompt, userPrompt);
+  if (btn) { btn.disabled = false; btn.innerHTML = original; }
+  if (texto === null) {
+    toast('La IA no respondió (revisa tu conexión o inténtalo en un rato).', 'error', true);
+    return null;
+  }
+  const limpio = limpiarRespuesta(texto);
+  try { alListo(limpio); } catch (err) { /* nunca romper la app por una respuesta rara */ }
+  if (msgOk) toast(msgOk, 'ok');
+  guardar();
+  return limpio;
+}
+
+/* ---------- Avisos (toasts) ---------- */
+function toast(msg, tipo, conReintento) {
+  const cont = $('#toasts');
+  if (!cont) return;
+  const div = document.createElement('div');
+  div.className = 'toast ' + (tipo || 'ok');
+  const span = document.createElement('div');
+  span.textContent = msg;
+  div.appendChild(span);
+  if (conReintento && ultimaAccion) {
+    const b = document.createElement('button');
+    b.className = 'btn btn-mini';
+    b.type = 'button';
+    b.textContent = '🔄 Reintentar';
+    b.addEventListener('click', () => { div.remove(); ultimaAccion(); });
+    div.appendChild(b);
+  }
+  cont.appendChild(div);
+  setTimeout(() => { div.style.opacity = '0'; setTimeout(() => { div.remove(); }, 450); }, conReintento ? 15000 : 4200);
+}
+
+/* ---------- Barra lateral y progreso ---------- */
+function pasoHecho(n) {
+  const conTexto = t => !!(t && String(t).trim());
+  switch (n) {
+    case 1:  return conTexto(estado.p1.premisa);
+    case 2:  return conTexto(estado.p2.parrafo);
+    case 3:  return estado.p3.personajes.length > 0;
+    case 4:  return conTexto(estado.p4.sinopsis);
+    case 5:  return Object.keys(estado.p5.arcos).some(k => conTexto(estado.p5.arcos[k]));
+    case 6:  return conTexto(estado.p6.sinopsis);
+    case 7:  return Object.keys(estado.p7.biblias).some(k => conTexto(estado.p7.biblias[k]));
+    case 8:  return estado.p8.escenas.length > 0;
+    case 9:  return Object.keys(estado.p9.borradores).some(k => conTexto(estado.p9.borradores[k]));
+    case 10: return estado.p10.capitulos.some(c => conTexto(c.contenido));
+    default: return false;
+  }
+}
+
+function construirSidebar() {
+  const nav = $('#sidebar-lista');
+  if (!nav) return;
+  nav.innerHTML = PASOS.map(p =>
+    '<div class="paso-item" data-paso="' + p.n + '" role="button" tabindex="0">' +
+      '<div class="paso-num">' + p.n + '</div>' +
+      '<div class="paso-txt"><div class="paso-titulo">' + p.titulo + '</div><div class="paso-sub">' + p.sub + '</div></div>' +
+      '<div class="paso-check"></div>' +
+    '</div>'
+  ).join('');
+  nav.addEventListener('click', e => {
+    const it = e.target.closest('.paso-item');
+    if (it) irAPaso(Number(it.dataset.paso));
+  });
+  nav.addEventListener('keydown', e => {
+    if (e.key !== 'Enter' && e.key !== ' ') return;
+    const it = e.target.closest('.paso-item');
+    if (it) { e.preventDefault(); irAPaso(Number(it.dataset.paso)); }
+  });
+}
+
+function actualizarProgreso() {
+  let hechos = 0;
+  document.querySelectorAll('.paso-item').forEach(it => {
+    const n = Number(it.dataset.paso);
+    const h = pasoHecho(n);
+    if (h) hechos++;
+    it.classList.toggle('hecho', h);
+    it.classList.toggle('activo', n === estado.pasoActual);
+  });
+  const barra = $('#barra-progreso');
+  const texto = $('#texto-progreso');
+  if (barra) barra.style.width = (hechos * 10) + '%';
+  if (texto) texto.textContent = hechos + '/10 pasos completados';
+}
+
+/* ---------- Navegación ---------- */
+function sec(n) { return document.getElementById('paso' + n); }
+
+function irAPaso(n) {
+  estado.pasoActual = n;
+  guardar();
+  renderTodo();
+}
+
+const RENDERERS = {
+  1: renderPaso1, 2: renderPaso2, 3: renderPaso3, 4: renderPaso4, 5: renderPaso5,
+  6: renderPaso6, 7: renderPaso7, 8: renderPaso8, 9: renderPaso9, 10: renderPaso10
+};
+
+function renderPaso(n) { const f = RENDERERS[n]; if (f) f(); }
+
+function renderTodo() {
+  document.querySelectorAll('.paso-item').forEach(it => {
+    const n = Number(it.dataset.paso);
+    it.classList.toggle('activo', n === estado.pasoActual);
+    it.classList.toggle('hecho', pasoHecho(n));
+  });
+  document.querySelectorAll('.seccion-paso').forEach(s => {
+    s.classList.toggle('visible', Number(s.dataset.paso || s.id.replace('paso', '')) === estado.pasoActual);
+  });
+  renderPaso(estado.pasoActual);
+  actualizarProgreso();
+  window.scrollTo({ top: 0, behavior: 'smooth' });
+}
+
+function cabeceraPaso(n, titulo, desc) {
+  return '<div class="cab-paso"><h2><span class="cab-num">Paso ' + n + '</span>' + esc(titulo) + '</h2>' +
+         '<p class="cab-desc">' + esc(desc) + '</p></div>';
+}
+
+/* ============================================================
+   PASO 1 · LA PREMISA (1 frase gancho)
+   ============================================================ */
+function renderPaso1() {
+  const s = sec(1);
+  const p = estado.p1;
+  s.innerHTML =
+    cabeceraPaso(1, 'La Premisa', 'Reduce tu novela a UNA frase gancho de máximo 25 palabras y sin nombres propios. Es la semilla de todo lo demás: dedica aquí el tiempo que haga falta.') +
+    '<div class="card">' +
+      '<label class="etq" for="p1-idea">Tu idea inicial (cruda, sin filtros, no hace falta que sea buena)</label>' +
+      '<textarea id="p1-idea" rows="3" placeholder="Ej.: una contadora descubre que su empresa lava dinero de un cartel y alguien empieza a silenciar testigos…">' + esc(p.idea) + '</textarea>' +
+      '<div class="fila-botones">' +
+        '<button class="btn btn-ia" id="p1-gen" type="button">✨ Generar 3 opciones de frase gancho</button>' +
+      '</div>' +
+      '<div id="p1-opciones"></div>' +
+    '</div>' +
+    '<div class="card">' +
+      '<label class="etq" for="p1-premisa">Tu frase gancho (premisa) — editable</label>' +
+      '<textarea id="p1-premisa" class="prosa" rows="2" placeholder="La frase gancho de tu novela… puedes escribirla a mano o elegir una opción generada arriba.">' + esc(p.premisa) + '</textarea>' +
+      '<div class="mini" id="p1-contador" style="margin-top:8px"></div>' +
+    '</div>';
+  $('#p1-idea').addEventListener('input', e => { estado.p1.idea = e.target.value; guardar(); });
+  $('#p1-premisa').addEventListener('input', e => { estado.p1.premisa = e.target.value; guardar(); actualizarContadorP1(); });
+  $('#p1-gen').addEventListener('click', () => generarOpcionesP1($('#p1-gen')));
+  actualizarContadorP1();
+  if (p.opciones && p.opciones.length) pintarOpcionesP1();
+}
+
+function actualizarContadorP1() {
+  const el = $('#p1-contador');
+  if (!el) return;
+  const n = numPalabras(estado.p1.premisa);
+  el.textContent = n ? (n + ' palabras' + (n > 25 ? ' — ¡te has pasado de 25!' : ' ✓ dentro del límite')) : '';
+}
+
+async function generarOpcionesP1(btn) {
+  const idea = estado.p1.idea.trim() || estado.p1.premisa.trim();
+  if (!idea) { toast('Escribe primero tu idea inicial (aunque sea caótica).', 'error'); return; }
+  const usr = 'Idea cruda de la novela: "' + idea + '"\n\n' +
+    'Genera exactamente 3 alternativas de frase gancho (premisa de UNA frase) para esta novela. Reglas estrictas:\n' +
+    '- Máximo 25 palabras por frase.\n' +
+    '- SIN nombres propios de personas ni de lugares (usa "una hacker", "un detective veterano", "una ciudad portuaria", etc.).\n' +
+    '- Cada frase debe vender conflicto: quién quiere qué y qué (o quién) se lo impide.\n' +
+    '- Los 3 enfoques deben ser distintos (por ejemplo: uno de acción, uno de misterio y uno de emoción).\n\n' +
+    'Devuelve SOLO las 3 frases, cada una en su propia línea, numeradas exactamente así:\n' +
+    '1. frase uno\n2. frase dos\n3. frase tres';
+  await generar(SYS_BASE, usr, (texto) => {
+    const ops = texto.split(/\r?\n/).map(l => l.trim()).filter(l => l)
+      .map(l => l.replace(/^\d+\s*[\.\)\-]\s*/, '').replace(/^[-•*]\s*/, '').trim())
+      .filter(l => l.length > 3);
+    estado.p1.opciones = ops.slice(0, 3);
+    guardar();
+    pintarOpcionesP1();
+  }, btn, '3 opciones listas: haz clic en tu favorita para usarla.');
+}
+
+function pintarOpcionesP1() {
+  const cont = $('#p1-opciones');
+  if (!cont) return;
+  const ops = estado.p1.opciones || [];
+  cont.innerHTML = ops.length
+    ? '<div class="lista-opciones">' + ops.map((o, i) =>
+        '<div class="opcion" data-i="' + i + '" role="button" tabindex="0">' +
+          '<div class="opcion-txt">' + esc(o) + '</div>' +
+          '<span class="usar-hint">Usar esta →</span>' +
+        '</div>').join('') + '</div>'
+    : '';
+  cont.querySelectorAll('.opcion').forEach(el => {
+    const usar = () => {
+      estado.p1.premisa = ops[Number(el.dataset.i)] || '';
+      guardar();
+      renderPaso1();
+      toast('Premisa elegida. Sigue al Paso 2 →', 'ok');
+    };
+    el.addEventListener('click', usar);
+    el.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); usar(); } });
+  });
+}
+
+/* ============================================================
+   PASO 2 · EL PÁRRAFO (5 oraciones)
+   ============================================================ */
+function renderPaso2() {
+  const s = sec(2);
+  const hayPremisa = !!estado.p1.premisa.trim();
+  s.innerHTML =
+    cabeceraPaso(2, 'El Párrafo', 'Expande la premisa a 5 oraciones: presentación, tres giros cada vez peores y desenlace. Este párrafo es el mapa mínimo de tu novela.') +
+    '<div class="card contexto">' +
+      '<div class="etq">Tu premisa (Paso 1)</div>' +
+      '<p class="ctx-txt">' + (hayPremisa ? esc(estado.p1.premisa) : '<span class="pendiente" style="display:inline">Aún no hay premisa: completa el Paso 1.</span>') + '</p>' +
+    '</div>' +
+    '<div class="card">' +
+      '<label class="etq" for="p2-parrafo">Párrafo de sinopsis (5 oraciones) — editable</label>' +
+      '<textarea id="p2-parrafo" class="prosa" rows="8" placeholder="1) Presentación del protagonista y su mundo. 2-4) Tres desastres, cada uno peor. 5) Desenlace.">' + esc(estado.p2.parrafo) + '</textarea>' +
+      '<div class="mini" style="margin-top:8px">Estructura ideal: <b>1</b> presentación · <b>2-4</b> tres desastres (cada uno más grave) · <b>5</b> desenlace.</div>' +
+      '<div class="fila-botones">' +
+        '<button class="btn btn-ia" id="p2-gen" type="button" ' + (hayPremisa ? '' : 'disabled') + '>✨ Expandir a 5 oraciones</button>' +
+      '</div>' +
+      (hayPremisa ? '' : '<p class="pendiente">Escribe o genera primero tu frase gancho en el Paso 1.</p>') +
+    '</div>';
+  $('#p2-parrafo').addEventListener('input', e => { estado.p2.parrafo = e.target.value; guardar(); });
+  $('#p2-gen').addEventListener('click', () => {
+    const btn = $('#p2-gen');
+    const usr = 'Premisa de la novela: "' + estado.p1.premisa.trim() + '"\n\n' +
+      'Redacta el párrafo de sinopsis del Método Copo de Nieve: EXACTAMENTE 5 oraciones que fluyan como un único párrafo:\n' +
+      '1. Presenta el contexto y el protagonista (sin nombre propio: usa su rol) y su situación inicial.\n' +
+      '2. Primer giro o desastre.\n' +
+      '3. Segundo desastre, más grave que el primero.\n' +
+      '4. Tercer desastre, el peor de todos, que fuerza el desenlace.\n' +
+      '5. Desenlace o final (puede quedar abierto, pero debe sugerir la resolución).\n\n' +
+      'Devuelve SOLO el párrafo: sin numeración visible, sin títulos y sin explicaciones.';
+    generar(SYS_BASE, usr, (t) => {
+      estado.p2.parrafo = t;
+      guardar();
+      renderPaso2();
+    }, btn, 'Párrafo de 5 oraciones listo. Edítalo a tu gusto.');
+  });
+}
+
+/* ============================================================
+   PASO 3 · PERSONAJES PRINCIPALES (fichas editables)
+   ============================================================ */
+function renderPaso3() {
+  const s = sec(3);
+  const ps = personajes();
+  const hayP2 = !!estado.p2.parrafo.trim();
+  s.innerHTML =
+    cabeceraPaso(3, 'Personajes Principales', 'Fichas editables con Nombre, Rol, Objetivo, Conflicto, Epifanía y Resumen. Un gran personaje quiere algo desesperadamente y algo (o alguien) se lo impide.') +
+    '<div class="card">' +
+      '<div class="fila-botones" style="margin-top:0">' +
+        '<button class="btn btn-ia" id="p3-gen" type="button" ' + (hayP2 ? '' : 'disabled') + '>✨ Crear fichas de personajes</button>' +
+        '<button class="btn" id="p3-add" type="button">＋ Añadir personaje</button>' +
+        '<span class="mini">' + ps.length + ' personaje(s)</span>' +
+      '</div>' +
+      (hayP2 ? '' : '<p class="pendiente">Completa el Paso 2 para que la IA pueda crear los personajes desde tu historia.</p>') +
+    '</div>' +
+    '<div id="p3-lista">' +
+      (ps.length ? ps.map(fichaPersonajeHTML).join('') : '<div class="card vacio">Todavía no hay personajes: genera las fichas con la IA o añádelas a mano.</div>') +
+    '</div>';
+  $('#p3-lista').querySelectorAll('.ficha').forEach(card => {
+    const id = card.dataset.id;
+    const p = personajes().find(x => x.id === id);
+    if (!p) return;
+    card.querySelector('.inp-nombre').addEventListener('input', e => { p.nombre = e.target.value; guardar(); });
+    card.querySelector('.inp-rol').addEventListener('input', e => { p.rol = e.target.value; guardar(); });
+    card.querySelector('.inp-objetivo').addEventListener('input', e => { p.objetivo = e.target.value; guardar(); });
+    card.querySelector('.inp-conflicto').addEventListener('input', e => { p.conflicto = e.target.value; guardar(); });
+    card.querySelector('.inp-epifania').addEventListener('input', e => { p.epifania = e.target.value; guardar(); });
+    card.querySelector('.inp-resumen').addEventListener('input', e => { p.resumen = e.target.value; guardar(); });
+    card.querySelector('.borrar-ficha').addEventListener('click', () => {
+      const borrar = () => {
+        estado.p3.personajes = personajes().filter(x => x.id !== id);
+        delete estado.p5.arcos[id];
+        delete estado.p7.biblias[id];
+        guardar();
+        renderPaso3();
+      };
+      if (p.nombre || p.resumen) { if (confirm('¿Borrar a ' + (p.nombre || 'este personaje') + '? También se borrarán su arco (Paso 5) y su biblia (Paso 7).')) borrar(); }
+      else borrar();
+    });
+  });
+  $('#p3-add').addEventListener('click', () => {
+    estado.p3.personajes.push({ id: uid(), nombre: '', rol: '', objetivo: '', conflicto: '', epifania: '', resumen: '' });
+    guardar();
+    renderPaso3();
+    const nombres = document.querySelectorAll('#p3-lista .ficha .inp-nombre');
+    if (nombres.length) nombres[nombres.length - 1].focus();
+  });
+  $('#p3-gen').addEventListener('click', () => {
+    const btn = $('#p3-gen');
+    const usr = 'Párrafo de sinopsis de la novela:\n"""' + estado.p2.parrafo.trim() + '"""\n\n' +
+      'Crea las fichas de los 3 a 5 personajes principales de esta novela (protagonista, antagonista y apoyos clave). ' +
+      'Para CADA personaje usa EXACTAMENTE este formato:\n\n' +
+      'Nombre: <nombre>\nRol: <protagonista / antagonista / interés romántico / mentor / etc.>\nObjetivo: <qué quiere desesperadamente>\nConflicto: <qué o quién se lo impide>\nEpifanía: <qué lección dura aprenderá al final>\nResumen: <un párrafo con su historia dentro de la novela>\n\n' +
+      'Separa las fichas con una línea en blanco. No incluyas títulos de sección, numeración ni ningún texto fuera de ese formato.';
+    generar(SYS_BASE, usr, (t) => {
+      const fichas = parsearFichas(t);
+      if (fichas.length) {
+        estado.p3.personajes = fichas;
+        guardar();
+        renderPaso3();
+      } else {
+        toast('La IA respondió en un formato inesperado. Inténtalo otra vez.', 'error', true);
+      }
+    }, btn, 'Fichas de personajes creadas. Edítalas libremente.');
+  });
+}
+
+function fichaPersonajeHTML(p) {
+  return '<div class="card ficha" data-id="' + p.id + '">' +
+    '<div class="ficha-cab">' +
+      '<input type="text" class="inp-nombre" value="' + esc(p.nombre) + '" placeholder="Nombre del personaje">' +
+      '<button class="btn-icono borrar-ficha" type="button" title="Borrar personaje">🗑️</button>' +
+    '</div>' +
+    '<div class="ficha-grid">' +
+      '<div><label>Rol</label><input type="text" class="inp-rol" value="' + esc(p.rol) + '" placeholder="Protagonista / antagonista / aliado…"></div>' +
+      '<div><label>Objetivo</label><input type="text" class="inp-objetivo" value="' + esc(p.objetivo) + '" placeholder="Qué quiere desesperadamente"></div>' +
+      '<div><label>Conflicto</label><input type="text" class="inp-conflicto" value="' + esc(p.conflicto) + '" placeholder="Qué se lo impide"></div>' +
+      '<div><label>Epifanía</label><input type="text" class="inp-epifania" value="' + esc(p.epifania) + '" placeholder="Qué aprenderá al final"></div>' +
+    '</div>' +
+    '<label>Resumen (1 párrafo)</label>' +
+    '<textarea class="inp-resumen" rows="3" placeholder="Su historia dentro de la novela…">' + esc(p.resumen) + '</textarea>' +
+  '</div>';
+}
+
+function parsearFichas(texto) {
+  const t = quitarFences(texto);
+  const fichas = [];
+  const partes = t.split(/\n(?=\s*(?:#{1,4}\s*)?\**\s*(?:Nombre|Personaje)\s*\d*\s*[:：])/i);
+  const bloques = partes.length > 1 ? partes : [t];
+  for (const bloque of bloques) {
+    if (!bloque.trim()) continue;
+    const mNombre = bloque.match(/(?:Nombre|Personaje)\s*\d*\s*[:：]\s*(.+)/i);
+    const f = {
+      id: uid(),
+      nombre: mNombre ? limpiarMd(mNombre[1]) : 'Personaje ' + (fichas.length + 1),
+      rol: campoDe(bloque, 'rol') || '',
+      objetivo: campoDe(bloque, 'objetivo') || '',
+      conflicto: campoDe(bloque, 'conflicto') || '',
+      epifania: campoDe(bloque, 'epifanía|epifania') || '',
+      resumen: campoMultilinea(bloque, 'resumen|descripción|descripcion') || ''
+    };
+    if (f.nombre || f.resumen || f.objetivo) fichas.push(f);
+  }
+  return fichas;
+}
+
+/* ============================================================
+   PASO 4 · SINOPSIS DE 5 PÁRRAFOS
+   ============================================================ */
+function renderPaso4() {
+  const s = sec(4);
+  const hayP2 = !!estado.p2.parrafo.trim();
+  s.innerHTML =
+    cabeceraPaso(4, 'Sinopsis de 5 Párrafos', 'Cada oración del Paso 2 se convierte ahora en un párrafo completo, ya con tus personajes dentro. Cada párrafo termina en un desastre (salvo el último).') +
+    '<div class="card">' +
+      '<div class="fila-botones" style="margin-top:0">' +
+        '<button class="btn btn-ia" id="p4-gen" type="button" ' + (hayP2 ? '' : 'disabled') + '>✨ Expandir a 5 párrafos</button>' +
+        '<span class="mini" id="p4-contador"></span>' +
+      '</div>' +
+      (hayP2 ? '' : '<p class="pendiente">Necesitas el párrafo de 5 oraciones del Paso 2.</p>') +
+    '</div>' +
+    '<div class="card">' +
+      '<label class="etq" for="p4-sinopsis">Sinopsis (5 párrafos) — editable</label>' +
+      '<textarea id="p4-sinopsis" class="prosa" rows="16" placeholder="Los 5 párrafos de tu sinopsis…">' + esc(estado.p4.sinopsis) + '</textarea>' +
+    '</div>';
+  actualizarContadorP4();
+  $('#p4-sinopsis').addEventListener('input', e => { estado.p4.sinopsis = e.target.value; guardar(); actualizarContadorP4(); });
+  $('#p4-gen').addEventListener('click', () => {
+    const btn = $('#p4-gen');
+    const usr = 'Resumen de 5 oraciones de la novela:\n"""' + estado.p2.parrafo.trim() + '"""\n\n' +
+      'Personajes de la novela (úsándolos por su nombre dentro de la sinopsis):\n' + contextoPersonajes() + '\n\n' +
+      'Desarrolla la sinopsis de la novela en EXACTAMENTE 5 párrafos, donde cada párrafo expande una de las 5 oraciones del resumen ' +
+      '(1. presentación, 2-4. los tres desastres con sus consecuencias, 5. desenlace). ' +
+      'Integra a los personajes por su nombre y conecta cada párrafo con el anterior. ' +
+      'Separa los párrafos con una línea en blanco. Devuelve SOLO los 5 párrafos, sin títulos ni numeración.';
+    generar(SYS_BASE, usr, (t) => {
+      estado.p4.sinopsis = t;
+      guardar();
+      renderPaso4();
+    }, btn, 'Sinopsis de 5 párrafos lista.');
+  });
+}
+
+function actualizarContadorP4() {
+  const el = $('#p4-contador');
+  if (!el) return;
+  const n = numPalabras(estado.p4.sinopsis);
+  el.textContent = n ? n + ' palabras' : '';
+}
+
+/* ============================================================
+   PASO 5 · SINOPSIS POR PERSONAJE (arco de 1 página)
+   ============================================================ */
+let tabP5 = null;
+
+function renderPaso5() {
+  const s = sec(5);
+  const ps = personajes();
+  if (!ps.length) {
+    s.innerHTML = cabeceraPaso(5, 'Sinopsis por Personaje', 'La misma historia, contada desde los ojos de cada personaje.') +
+      '<div class="card vacio">Primero crea tus personajes en el Paso 3.</div>';
+    return;
+  }
+  if (!tabP5 || !ps.find(p => p.id === tabP5)) tabP5 = ps[0].id;
+  const p = ps.find(x => x.id === tabP5);
+  const tiene = !!(estado.p5.arcos[p.id] || '').trim();
+  s.innerHTML =
+    cabeceraPaso(5, 'Sinopsis por Personaje', 'Un arco narrativo de ~1 página (400-500 palabras) para cada personaje principal, contado desde su propia perspectiva. Es la mejor prueba de que tu historia tiene varias voces.') +
+    '<div class="tabs">' + ps.map(x =>
+      '<button class="tab ' + (x.id === tabP5 ? 'activa' : '') + '" data-id="' + x.id + '" type="button">' + esc(x.nombre || 'Sin nombre') + '</button>'
+    ).join('') + '</div>' +
+    '<div class="card">' +
+      '<div class="ctx-mini">Ficha: <b>' + esc(p.nombre || '(sin nombre)') + '</b> · ' + esc(p.rol || 'rol sin definir') + ' · Objetivo: ' + esc(p.objetivo || '—') + '</div>' +
+      '<div class="fila-botones" style="margin-top:0">' +
+        '<button class="btn btn-ia" id="p5-gen" type="button">✨ Redactar arco de 1 página</button>' +
+        '<span class="mini" id="p5-estado">' + (tiene ? '✅ Borrador guardado (' + numPalabras(estado.p5.arcos[p.id]) + ' palabras)' : 'Sin arco todavía') + '</span>' +
+      '</div>' +
+      '<label>Arco narrativo de ' + esc(p.nombre || 'este personaje') + ' (desde su perspectiva) — editable</label>' +
+      '<textarea id="p5-texto" class="prosa" rows="16" placeholder="Su versión de la historia: qué quiere, cómo entra, qué pierde y cómo cambia…">' + esc(estado.p5.arcos[p.id] || '') + '</textarea>' +
+    '</div>';
+  s.querySelectorAll('.tab').forEach(t => t.addEventListener('click', () => { tabP5 = t.dataset.id; renderPaso5(); }));
+  $('#p5-texto').addEventListener('input', e => { estado.p5.arcos[tabP5] = e.target.value; guardar(); });
+  $('#p5-gen').addEventListener('click', () => {
+    const ficha = p;
+    const btn = $('#p5-gen');
+    const historia = estado.p4.sinopsis.trim() || estado.p2.parrafo.trim();
+    const usr = 'Historia de la novela (sinopsis):\n"""' + (historia || '(aún no redactada)') + '"""\n\n' +
+      'Ficha del personaje:\n- Nombre: ' + (ficha.nombre || '(sin nombre)') + '\n- Rol: ' + (ficha.rol || '—') +
+      '\n- Objetivo: ' + (ficha.objetivo || '—') + '\n- Conflicto: ' + (ficha.conflicto || '—') +
+      '\n- Epifanía: ' + (ficha.epifania || '—') + '\n- Resumen: ' + (ficha.resumen || '—') + '\n\n' +
+      'Redacta la sinopsis de este personaje contada DESDE SU PROPIA PERSPECTIVA, unas 400-500 palabras (1 página). ' +
+      'Debe cubrir: qué quiere y por qué le importa tanto, cómo entra en la historia, sus momentos clave (incluidos los desastres) y su evolución hasta la epifanía final. ' +
+      'Usa tercera persona limitada centrada en este personaje.\n\n' +
+      'Devuelve SOLO el texto, en párrafos, sin títulos ni encabezados.';
+    generar(SYS_BASE, usr, (t) => {
+      estado.p5.arcos[ficha.id] = t;
+      guardar();
+      renderPaso5();
+    }, btn, 'Arco de ' + (ficha.nombre || 'personaje') + ' listo.');
+  });
+}
+
+/* ============================================================
+   PASO 6 · SINOPSIS LARGA (4 páginas, por actos)
+   ============================================================ */
+function renderPaso6() {
+  const s = sec(6);
+  const base = estado.p4.sinopsis.trim() || estado.p2.parrafo.trim();
+  s.innerHTML =
+    cabeceraPaso(6, 'Sinopsis Larga (4 páginas)', 'La sinopsis de 5 párrafos, expandida a unas 4 páginas organizadas en tres actos. Aquí ya se ven las consecuencias encadenadas y el ritmo de la novela.') +
+    '<div class="card">' +
+      '<div class="fila-botones" style="margin-top:0">' +
+        '<button class="btn btn-ia" id="p6-gen" type="button" ' + (base ? '' : 'disabled') + '>✨ Desarrollar trama detallada</button>' +
+        '<span class="mini" id="p6-contador"></span>' +
+      '</div>' +
+      (base ? '' : '<p class="pendiente">Necesitas al menos el párrafo del Paso 2 (mejor si ya tienes la sinopsis del Paso 4).</p>') +
+    '</div>' +
+    '<div class="card">' +
+      '<label class="etq" for="p6-sinopsis">Sinopsis larga — editable</label>' +
+      '<textarea id="p6-sinopsis" class="prosa" rows="20" placeholder="ACTO I … ACTO II … ACTO III …">' + esc(estado.p6.sinopsis) + '</textarea>' +
+    '</div>';
+  actualizarContadorP6();
+  $('#p6-sinopsis').addEventListener('input', e => { estado.p6.sinopsis = e.target.value; guardar(); actualizarContadorP6(); });
+  $('#p6-gen').addEventListener('click', () => {
+    const btn = $('#p6-gen');
+    const usr = 'Sinopsis corta de la novela:\n"""' + (estado.p4.sinopsis.trim() || estado.p2.parrafo.trim()) + '"""\n\n' +
+      'Personajes:\n' + contextoPersonajes() + '\n\n' +
+      'Desarrolla la sinopsis LARGA de la novela (unas 1600-2200 palabras, el equivalente a 4 páginas) a partir de la sinopsis corta, ' +
+      'organizada en tres actos con estos encabezados en mayúsculas: ACTO I (planteamiento), ACTO II (confrontación), ACTO III (resolución). ' +
+      'Cada acto en párrafos que encadenan causas y consecuencias: cada escena importante debe terminar en un giro o desastre (salvo la última). ' +
+      'Usa a los personajes por su nombre y respeta sus objetivos, conflictos y epifanías.\n\n' +
+      'Devuelve SOLO el texto con los tres encabezados de acto.';
+    generar(SYS_BASE, usr, (t) => {
+      estado.p6.sinopsis = t;
+      guardar();
+      renderPaso6();
+    }, btn, 'Sinopsis larga lista. Revisa el ritmo de los tres actos.');
+  });
+}
+
+function actualizarContadorP6() {
+  const el = $('#p6-contador');
+  if (!el) return;
+  const n = numPalabras(estado.p6.sinopsis);
+  el.textContent = n ? n + ' palabras' : '';
+}
+
+/* ============================================================
+   PASO 7 · BIBLIA DE PERSONAJES
+   ============================================================ */
+let tabP7 = null;
+
+function renderPaso7() {
+  const s = sec(7);
+  const ps = personajes();
+  if (!ps.length) {
+    s.innerHTML = cabeceraPaso(7, 'Biblia de Personajes', 'Psicología, pasado, voz y relaciones de cada personaje.') +
+      '<div class="card vacio">Primero crea tus personajes en el Paso 3.</div>';
+    return;
+  }
+  if (!tabP7 || !ps.find(p => p.id === tabP7)) tabP7 = ps[0].id;
+  const p = ps.find(x => x.id === tabP7);
+  const tiene = !!(estado.p7.biblias[p.id] || '').trim();
+  s.innerHTML =
+    cabeceraPaso(7, 'Biblia de Personajes', 'La ficha profunda de cada personaje: psicología (miedos, virtudes, defectos), pasado, voz y forma de hablar, y relaciones con el resto. Esta biblia alimentará la prosa del Paso 10.') +
+    '<div class="tabs">' + ps.map(x =>
+      '<button class="tab ' + (x.id === tabP7 ? 'activa' : '') + '" data-id="' + x.id + '" type="button">' + esc(x.nombre || 'Sin nombre') + '</button>'
+    ).join('') + '</div>' +
+    '<div class="card">' +
+      '<div class="ctx-mini">Ficha base: <b>' + esc(p.nombre || '(sin nombre)') + '</b> · ' + esc(p.rol || 'rol sin definir') + '</div>' +
+      '<div class="fila-botones" style="margin-top:0">' +
+        '<button class="btn btn-ia" id="p7-gen" type="button">✨ Profundizar ficha completa</button>' +
+        '<span class="mini">' + (tiene ? '✅ Biblia guardada (' + numPalabras(estado.p7.biblias[p.id]) + ' palabras)' : 'Sin biblia todavía') + '</span>' +
+      '</div>' +
+      '<label>Biblia de ' + esc(p.nombre || 'este personaje') + ' — editable</label>' +
+      '<textarea id="p7-texto" class="prosa" rows="18" placeholder="Psicología · Pasado · Voz y forma de hablar · Relaciones…">' + esc(estado.p7.biblias[p.id] || '') + '</textarea>' +
+    '</div>';
+  s.querySelectorAll('.tab').forEach(t => t.addEventListener('click', () => { tabP7 = t.dataset.id; renderPaso7(); }));
+  $('#p7-texto').addEventListener('input', e => { estado.p7.biblias[tabP7] = e.target.value; guardar(); });
+  $('#p7-gen').addEventListener('click', () => {
+    const ficha = p;
+    const btn = $('#p7-gen');
+    const usr = 'Personaje de la novela "' + (ficha.nombre || '(sin nombre)') + '".\n\n' +
+      'Historia resumida:\n"""' + ((estado.p6.sinopsis.trim() || estado.p4.sinopsis.trim() || estado.p2.parrafo.trim()).slice(0, 1800)) + '"""\n\n' +
+      'Ficha actual del personaje:\n- Rol: ' + (ficha.rol || '—') + '\n- Objetivo: ' + (ficha.objetivo || '—') +
+      '\n- Conflicto: ' + (ficha.conflicto || '—') + '\n- Epifanía: ' + (ficha.epifania || '—') +
+      '\n- Resumen: ' + (ficha.resumen || '—') + '\n\n' +
+      'Otros personajes (para las relaciones):\n' + contextoPersonajes() + '\n\n' +
+      'Redacta la BIBLIA COMPLETA de este personaje con estas 4 secciones, cada una con su encabezado:\n' +
+      'Psicología: (miedos, virtudes, defectos, manías, qué lo motiva de verdad y qué no perdonaría)\n' +
+      'Pasado: (su historia previa en 2-3 párrafos; incluye al menos una herida de fondo que explique su objetivo)\n' +
+      'Voz y forma de hablar: (vocabulario, ritmo al hablar, tics verbales y 2-3 frases típicas suyas entre comillas)\n' +
+      'Relaciones: (con cada personaje importante de la novela y cómo evolucionan a lo largo de la historia)\n\n' +
+      'Devuelve SOLO el texto con esas 4 secciones.';
+    generar(SYS_BASE, usr, (t) => {
+      estado.p7.biblias[ficha.id] = t;
+      guardar();
+      renderPaso7();
+    }, btn, 'Biblia de ' + (ficha.nombre || 'personaje') + ' lista.');
+  });
+}
+
+/* ============================================================
+   PASO 8 · TABLA DE ESCENAS (reordenable)
+   ============================================================ */
+function renderPaso8() {
+  const s = sec(8);
+  const es = escenas();
+  const base = estado.p6.sinopsis.trim() || estado.p4.sinopsis.trim();
+  s.innerHTML =
+    cabeceraPaso(8, 'Tabla de Escenas', 'La sinopsis larga, partida en escenas concretas: capítulo, personaje POV, resumen de una línea y conflicto. Reordénalas con ▲▼ hasta que la historia respire.') +
+    '<div class="card">' +
+      '<div class="fila-botones" style="margin-top:0">' +
+        '<button class="btn btn-ia" id="p8-gen" type="button" ' + (base ? '' : 'disabled') + '>✨ Generar lista de escenas</button>' +
+        '<button class="btn" id="p8-add" type="button">＋ Añadir escena</button>' +
+        '<span class="mini">' + es.length + ' escenas</span>' +
+      '</div>' +
+      (base ? '' : '<p class="pendiente">Genera antes la sinopsis larga (Paso 6) o la corta (Paso 4).</p>') +
+    '</div>' +
+    '<datalist id="lista-pov">' + personajes().map(p => '<option value="' + esc(p.nombre) + '"></option>').join('') + '</datalist>' +
+    '<div id="p8-lista">' +
+      (es.length ? es.map((e, i) => escenaHTML(e, i, es.length)).join('') : '<div class="card vacio">Aún no hay escenas: genera la lista con la IA o añade la primera a mano.</div>') +
+    '</div>';
+  $('#p8-lista').querySelectorAll('.escena').forEach(card => {
+    const id = card.dataset.id;
+    const idx = es.findIndex(x => x.id === id);
+    const e = es[idx];
+    if (!e) return;
+    card.querySelector('.es-capitulo').addEventListener('input', ev => { e.capitulo = ev.target.value; guardar(); });
+    card.querySelector('.es-pov').addEventListener('input', ev => { e.pov = ev.target.value; guardar(); });
+    card.querySelector('.es-resumen').addEventListener('input', ev => { e.resumen = ev.target.value; guardar(); });
+    card.querySelector('.es-conflicto').addEventListener('input', ev => { e.conflicto = ev.target.value; guardar(); });
+    const mover = delta => {
+      const nuevo = idx + delta;
+      if (nuevo < 0 || nuevo >= es.length) return;
+      es.splice(idx, 1);
+      es.splice(nuevo, 0, e);
+      guardar();
+      renderPaso8();
+    };
+    card.querySelector('.subir').addEventListener('click', () => mover(-1));
+    card.querySelector('.bajar').addEventListener('click', () => mover(1));
+    card.querySelector('.borrar').addEventListener('click', () => {
+      const borrar = () => {
+        estado.p8.escenas = es.filter(x => x.id !== id);
+        delete estado.p9.borradores[id];
+        guardar();
+        renderPaso8();
+      };
+      if (e.resumen || e.conflicto || estado.p9.borradores[id]) {
+        if (confirm('¿Eliminar la escena "' + (e.resumen || 'sin título') + '"?')) borrar();
+      } else borrar();
+    });
+  });
+  $('#p8-add').addEventListener('click', () => {
+    estado.p8.escenas.push({ id: uid(), capitulo: 'Cap. ' + (es.length + 1), pov: personajes()[0] ? personajes()[0].nombre : '', resumen: '', conflicto: '' });
+    guardar();
+    renderPaso8();
+    const resumenes = document.querySelectorAll('#p8-lista .escena .es-resumen');
+    if (resumenes.length) resumenes[resumenes.length - 1].focus();
+  });
+  $('#p8-gen').addEventListener('click', () => {
+    const btn = $('#p8-gen');
+    const lanzar = () => {
+      const usr = 'Sinopsis larga de la novela:\n"""' + (estado.p6.sinopsis.trim() || estado.p4.sinopsis.trim()).slice(0, 4000) + '"""\n\n' +
+        'Personajes (los POV deben ser estos):\n' + contextoPersonajes() + '\n\n' +
+        'Parte la novela en escenas concretas (entre 20 y 40, en orden narrativo). Responde SOLO con un array JSON válido, ' +
+        'sin markdown, sin explicaciones y sin texto fuera del array, donde cada elemento es un objeto con EXACTAMENTE estas claves:\n' +
+        '{"capitulo": "número o nombre del capítulo, ej: Cap. 3", "pov": "nombre del personaje punto de vista", "resumen": "resumen de la escena en UNA línea", "conflicto": "conflicto central de la escena en una frase"}';
+      generar(SYS_BASE, usr, (t) => {
+        const lista = parsearEscenas(t);
+        if (lista.length) {
+          estado.p8.escenas = lista;
+          guardar();
+          renderPaso8();
+        } else {
+          toast('No pude leer la lista de escenas. Inténtalo otra vez.', 'error', true);
+        }
+      }, btn, 'Lista de escenas generada. Reordénalas con ▲▼ y edítalas a gusto.');
+    };
+    if (es.length) {
+      if (!confirm('Ya tienes ' + es.length + ' escenas. ¿Reemplazarlas por la lista nueva de la IA? (Exporta el proyecto antes si quieres conservarlas)')) return;
+    }
+    lanzar();
+  });
+}
+
+function escenaHTML(e, i, total) {
+  return '<div class="card escena" data-id="' + e.id + '">' +
+    '<div class="escena-cab">' +
+      '<div class="escena-num">' + (i + 1) + '</div>' +
+      '<span class="mini">' + esc(e.resumen || '(escena sin resumen)') + '</span>' +
+      '<div class="escena-controles">' +
+        '<button class="btn-icono subir" type="button" title="Subir escena" ' + (i === 0 ? 'disabled' : '') + '>▲</button>' +
+        '<button class="btn-icono bajar" type="button" title="Bajar escena" ' + (i === total - 1 ? 'disabled' : '') + '>▼</button>' +
+        '<button class="btn-icono borrar" type="button" title="Eliminar escena">🗑️</button>' +
+      '</div>' +
+    '</div>' +
+    '<div class="escena-grid">' +
+      '<div><label>Capítulo</label><input type="text" class="es-capitulo" value="' + esc(e.capitulo) + '" placeholder="Cap. 1"></div>' +
+      '<div><label>Personaje POV</label><input type="text" class="es-pov" list="lista-pov" value="' + esc(e.pov) + '" placeholder="¿Quién cuenta la escena?"></div>' +
+    '</div>' +
+    '<label>Resumen (1 línea)</label>' +
+    '<input type="text" class="es-resumen" value="' + esc(e.resumen) + '" placeholder="Qué ocurre en esta escena">' +
+    '<label>Conflicto</label>' +
+    '<input type="text" class="es-conflicto" value="' + esc(e.conflicto) + '" placeholder="Qué tensión mueve la escena">' +
+  '</div>';
+}
+
+function parsearEscenas(texto) {
+  const t = quitarFences(texto);
+  const salida = [];
+  const intenta = s => { try { const v = JSON.parse(s); return Array.isArray(v) ? v : null; } catch (e) { return null; } };
+  let arr = intenta(t);
+  if (!arr) {
+    const m = t.match(/\[[\s\S]*\]/);
+    if (m) arr = intenta(m[0]);
+  }
+  if (arr) {
+    for (const o of arr) {
+      if (!o || typeof o !== 'object') continue;
+      salida.push({
+        id: uid(),
+        capitulo: String(o.capitulo !== undefined && o.capitulo !== null ? o.capitulo : (o.cap || '')),
+        pov: String(o.pov !== undefined && o.pov !== null ? o.pov : (o.personaje || '')),
+        resumen: String(o.resumen !== undefined && o.resumen !== null ? o.resumen : (o.descripcion || '')),
+        conflicto: String(o.conflicto !== undefined && o.conflicto !== null ? o.conflicto : '')
+      });
+    }
+    return salida;
+  }
+  /* Plan B: líneas tipo "1. Cap. 3 | POV: Ana | resumen | conflicto" */
+  const lineas = t.split(/\r?\n/).map(l => l.trim()).filter(l => l.length > 8 && /[|;]| - /.test(l));
+  for (const l of lineas) {
+    const segs = l.split(/\s*[|;]\s*|\s+-\s+/).map(s => s.replace(/^\d+\s*[\.\)]\s*/, '').replace(/^cap[ií]tulo\s*/i, 'Cap. ').trim());
+    if (segs.length >= 3) {
+      salida.push({
+        id: uid(),
+        capitulo: segs[0],
+        pov: (segs[1] || '').replace(/^pov\s*[:：]\s*/i, '').trim(),
+        resumen: segs[2] || '',
+        conflicto: segs[3] || ''
+      });
+    }
+  }
+  return salida;
+}
+
+/* ============================================================
+   PASO 9 · DESARROLLO DE ESCENAS (borradores)
+   ============================================================ */
+let selP9 = null;
+
+function renderPaso9() {
+  const s = sec(9);
+  const es = escenas();
+  if (!es.length) {
+    s.innerHTML = cabeceraPaso(9, 'Desarrollo de Escenas', 'Convierte cada línea de la tabla en un borrador vivo.') +
+      '<div class="card vacio">Primero genera tu tabla de escenas en el Paso 8.</div>';
+    return;
+  }
+  if (!selP9 || !es.find(e => e.id === selP9)) selP9 = es[0].id;
+  const e = es.find(x => x.id === selP9);
+  const i = es.indexOf(e);
+  const borrador = estado.p9.borradores[e.id] || '';
+  const tiene = !!borrador.trim();
+  s.innerHTML =
+    cabeceraPaso(9, 'Desarrollo de Escenas', 'Elige cualquier escena del Paso 8 y conviértela en un borrador de 3-4 párrafos con detalles sensoriales y acción. Estos borradores alimentarán la prosa final del Paso 10.') +
+    '<div class="card">' +
+      '<div class="etq">Escena a trabajar (' + es.length + ' en total)</div>' +
+      '<div class="chips-escenas">' + es.map((x, j) =>
+        '<button class="chip ' + (x.id === selP9 ? 'activa' : '') + '" data-id="' + x.id + '" type="button" title="' + esc(x.resumen || 'Escena ' + (j + 1)) + '">' +
+        (estado.p9.borradores[x.id] && String(estado.p9.borradores[x.id]).trim() ? '✅ ' : '') + (j + 1) + '. ' + esc(x.resumen || 'Escena ' + (j + 1)) + '</button>'
+      ).join('') + '</div>' +
+    '</div>' +
+    '<div class="card">' +
+      '<div class="ctx-mini"><b>Escena ' + (i + 1) + '</b> · ' + esc(e.capitulo || 'Cap. ?') + ' · POV: ' + esc(e.pov || '—') + ' · Conflicto: ' + esc(e.conflicto || '—') + '</div>' +
+      '<div class="fila-botones" style="margin-top:0">' +
+        '<button class="btn btn-ia" id="p9-gen" type="button">✨ Desarrollar borrador de escena</button>' +
+        '<span class="mini">' + (tiene ? '✅ Borrador guardado (' + numPalabras(borrador) + ' palabras)' : 'Sin borrador todavía') + '</span>' +
+      '</div>' +
+      '<label>Borrador de la escena — editable</label>' +
+      '<textarea id="p9-texto" class="prosa" rows="14" placeholder="3-4 párrafos con luces, sonidos, olores, acción y emoción…">' + esc(borrador) + '</textarea>' +
+    '</div>';
+  s.querySelectorAll('.chip').forEach(c => c.addEventListener('click', () => { selP9 = c.dataset.id; renderPaso9(); }));
+  $('#p9-texto').addEventListener('input', ev => { estado.p9.borradores[selP9] = ev.target.value; guardar(); });
+  $('#p9-gen').addEventListener('click', () => {
+    const escena = e;
+    const btn = $('#p9-gen');
+    const povChar = escena.pov ? charPorNombre(escena.pov) : null;
+    const biblia = povChar ? (estado.p7.biblias[povChar.id] || '') : '';
+    const idx = es.indexOf(escena);
+    const previa = idx > 0 ? es[idx - 1] : null;
+    const usr = 'Escena de la novela:\n- Capítulo: ' + (escena.capitulo || '—') + '\n- POV: ' + (escena.pov || '—') +
+      '\n- Resumen: ' + (escena.resumen || '—') + '\n- Conflicto: ' + (escena.conflicto || '—') + '\n\n' +
+      'Contexto de la historia:\n"""' + ((estado.p6.sinopsis.trim() || estado.p4.sinopsis.trim() || estado.p2.parrafo.trim()).slice(0, 1600)) + '"""\n\n' +
+      'Personaje POV' + (povChar ? ': ' + povChar.nombre + ' — ' + (povChar.resumen || '') + (biblia ? '\nSu biblia (voz y pasado): ' + biblia.slice(0, 900) : '') : ': (sin ficha, dedúcelo del contexto)') + '\n\n' +
+      'Escena anterior (para continuidad): ' + (previa ? (previa.resumen || '(sin resumen)') + (estado.p9.borradores[previa.id] ? ' — termina así: «' + String(estado.p9.borradores[previa.id]).trim().slice(-200) + '»' : '') : '(es la primera escena)') + '\n\n' +
+      'Desarrolla el BORRADOR de esta escena en 3 a 4 párrafos: detalles sensoriales concretos (luz, sonido, olor, textura), acción en movimiento y la tensión del conflicto bien marcada. ' +
+      'Tercera persona limitada desde el POV. No resuelvas aquí toda la trama: deja el conflicto latente.\n\n' +
+      'Devuelve SOLO el borrador, sin títulos ni comentarios.';
+    generar(SYS_BASE, usr, (t) => {
+      estado.p9.borradores[escena.id] = t;
+      guardar();
+      renderPaso9();
+    }, btn, 'Borrador de la escena ' + (idx + 1) + ' listo.');
+  });
+}
+
+/* ============================================================
+   PASO 10 · MANUSCRITO FINAL (capítulos conectados a escenas)
+   ============================================================ */
+function renderPaso10() {
+  const s = sec(10);
+  const caps = estado.p10.capitulos;
+  const es = escenas();
+  s.innerHTML =
+    cabeceraPaso(10, 'Manuscrito Final', 'Escribe tu novela capítulo a capítulo. Cada capítulo puede vincularse a una escena del Paso 8/9: la IA usará la biblia del personaje POV y la escena anterior para mantener voz y continuidad.') +
+    '<div class="card">' +
+      '<div class="fila-botones" style="margin-top:0">' +
+        '<button class="btn" id="p10-add" type="button">＋ Añadir capítulo</button>' +
+        '<button class="btn" id="p10-auto" type="button" ' + (es.length ? '' : 'disabled') + '>🪄 Crear capítulos desde escenas</button>' +
+        '<span class="mini" id="p10-total">' + (numPalabras(caps.map(c => c.contenido).join(' ')) ? numPalabras(caps.map(c => c.contenido).join(' ')) + ' palabras de manuscrito' : '') + '</span>' +
+      '</div>' +
+      (es.length ? '' : '<p class="pendiente">Sin escenas en el Paso 8 puedes escribir capítulos libres, pero te recomiendo crearlas primero.</p>') +
+    '</div>' +
+    '<div id="p10-lista">' +
+      (caps.length ? caps.map((c, i) => capituloHTML(c, i, caps.length)).join('') : '<div class="card vacio">Añade tu primer capítulo, o crea uno por escena con el botón 🪄.</div>') +
+    '</div>';
+  $('#p10-add').addEventListener('click', () => {
+    estado.p10.capitulos.push({ id: uid(), escenaId: '', titulo: '', contenido: '' });
+    guardar();
+    renderPaso10();
+    const titulos = document.querySelectorAll('#p10-lista .capitulo .cap-titulo');
+    if (titulos.length) titulos[titulos.length - 1].focus();
+  });
+  $('#p10-auto').addEventListener('click', () => {
+    const list = escenas();
+    if (!list.length) { toast('Primero genera escenas en el Paso 8.', 'error'); return; }
+    if (estado.p10.capitulos.length && !confirm('Se crearán capítulos nuevos para las escenas que aún no tienen capítulo (los existentes se conservan). ¿Continuar?')) return;
+    const yaVinculadas = new Set(estado.p10.capitulos.map(c => c.escenaId));
+    let creados = 0;
+    list.forEach((e, i) => {
+      if (!yaVinculadas.has(e.id)) {
+        estado.p10.capitulos.push({ id: uid(), escenaId: e.id, titulo: (e.resumen || 'Escena ' + (i + 1)).slice(0, 60), contenido: '' });
+        creados++;
+      }
+    });
+    guardar();
+    renderPaso10();
+    toast(creados ? creados + ' capítulos creados desde tus escenas.' : 'Todas las escenas ya tenían capítulo.', 'ok');
+  });
+  $('#p10-lista').querySelectorAll('.capitulo').forEach(card => {
+    const id = card.dataset.id;
+    const c = caps.find(x => x.id === id);
+    if (!c) return;
+    card.querySelector('.cap-titulo').addEventListener('input', e => { c.titulo = e.target.value; guardar(); });
+    card.querySelector('.cap-escena').addEventListener('change', e => { c.escenaId = e.target.value; guardar(); });
+    const ta = card.querySelector('.cap-contenido');
+    const actualizarPalabras = () => {
+      const n = numPalabras(ta.value);
+      card.querySelector('.cap-palabras').textContent = n ? n + ' palabras' : '';
+      const totalEl = $('#p10-total');
+      if (totalEl) {
+        const tot = numPalabras(caps.map(x => x.contenido).join(' '));
+        totalEl.textContent = tot ? tot + ' palabras de manuscrito' : '';
+      }
+    };
+    ta.addEventListener('input', e => { c.contenido = e.target.value; guardar(); actualizarPalabras(); });
+    actualizarPalabras();
+    card.querySelector('.borrar').addEventListener('click', () => {
+      const borrar = () => {
+        estado.p10.capitulos = caps.filter(x => x.id !== id);
+        guardar();
+        renderPaso10();
+      };
+      if (c.titulo || c.contenido) { if (confirm('¿Eliminar el capítulo "' + (c.titulo || 'sin título') + '" y todo su texto?')) borrar(); }
+      else borrar();
+    });
+    card.querySelector('.btn-prosa').addEventListener('click', e => escribirProsaCapitulo(c, e.currentTarget));
+    card.querySelector('.btn-continuar').addEventListener('click', e => continuarCapitulo(c, e.currentTarget));
+    card.querySelector('.btn-pulir').addEventListener('click', e => pulirCapitulo(c, e.currentTarget));
+  });
+}
+
+function capituloHTML(c, i, total) {
+  const opciones = escenas().map((e, j) =>
+    '<option value="' + e.id + '"' + (e.id === c.escenaId ? ' selected' : '') + '>' +
+    (j + 1) + '. ' + esc((e.resumen || 'Escena ' + (j + 1)).slice(0, 70)) + '</option>'
+  ).join('');
+  return '<div class="card capitulo" data-id="' + c.id + '">' +
+    '<div class="cap-cab">' +
+      '<span class="cap-num">Capítulo ' + (i + 1) + '</span>' +
+      '<input type="text" class="cap-titulo" value="' + esc(c.titulo) + '" placeholder="Título del capítulo">' +
+      '<button class="btn-icono borrar" type="button" title="Eliminar capítulo">🗑️</button>' +
+    '</div>' +
+    '<div class="cap-fila">' +
+      '<label>Escena vinculada (Paso 8/9)</label>' +
+      '<select class="cap-escena"><option value="">— sin escena vinculada —</option>' + opciones + '</select>' +
+    '</div>' +
+    '<div class="fila-botones">' +
+      '<button class="btn btn-ia btn-prosa" type="button">✨ Escribir escena en prosa literaria</button>' +
+      '<button class="btn btn-ia btn-continuar" type="button">✨ Continuar 200 palabras más</button>' +
+      '<button class="btn btn-ia btn-pulir" type="button">✨ Pulir estilo y tensión</button>' +
+      '<span class="mini cap-palabras"></span>' +
+    '</div>' +
+    '<textarea class="cap-contenido prosa" rows="14" placeholder="La prosa de este capítulo…">' + esc(c.contenido) + '</textarea>' +
+  '</div>';
+}
+
+async function escribirProsaCapitulo(c, btn) {
+  if (!c.contenido.trim() && !c.escenaId) {
+    toast('Vincula una escena a este capítulo (o escribe algo primero).', 'error');
+    return;
+  }
+  const es = escenas();
+  const escena = es.find(x => x.id === c.escenaId) || null;
+  const idx = escena ? es.indexOf(escena) : -1;
+  const previa = idx > 0 ? es[idx - 1] : null;
+  const povChar = escena && escena.pov ? charPorNombre(escena.pov) : null;
+  const biblia = povChar ? (estado.p7.biblias[povChar.id] || '') : '';
+  const ficha = povChar
+    ? '- Nombre: ' + povChar.nombre + '\n- Rol: ' + povChar.rol + '\n- Objetivo: ' + povChar.objetivo + '\n- Conflicto: ' + povChar.conflicto + '\n- Epifanía: ' + povChar.epifania + '\n- Resumen: ' + povChar.resumen
+    : '(sin ficha: crea un narrador coherente con la historia)';
+  const borrador = escena ? (estado.p9.borradores[escena.id] || '') : '';
+  const resumenPrev = previa
+    ? (previa.resumen || '(sin resumen)') + (estado.p9.borradores[previa.id] ? ' — Su borrador termina así: «' + String(estado.p9.borradores[previa.id]).trim().slice(-300) + '»' : '')
+    : '(es la primera escena de la novela)';
+  const usr = 'Escribe esta escena como PROSA LITERARIA de novela en español (600-900 palabras).\n\n' +
+    'PREMISA: ' + (estado.p1.premisa.trim() || '(no definida)') + '\n' +
+    'SINOPSIS: ' + ((estado.p6.sinopsis.trim() || estado.p4.sinopsis.trim() || '(no definida)').slice(0, 1800)) + '\n\n' +
+    'FICHA DEL PERSONAJE POV (narra desde SU punto de vista y con SU voz):\n' + ficha + '\n\n' +
+    'BIBLIA DEL PERSONAJE (voz, pasado, forma de hablar: respétala):\n' + (biblia ? biblia.slice(0, 1400) : '(no disponible)') + '\n\n' +
+    'ESCENA A ESCRIBIR:\n- Capítulo: ' + (escena ? (escena.capitulo || 'Escena ' + (idx + 1)) : 'escena libre') +
+    '\n- POV: ' + (escena ? (escena.pov || '?') : '?') +
+    '\n- Resumen: ' + (escena ? (escena.resumen || c.titulo || '(escena libre)') : (c.titulo || '(escena libre)')) +
+    '\n- Conflicto: ' + (escena ? (escena.conflicto || '(defínelo de la sinopsis)') : '') + '\n\n' +
+    'BORRADOR PREVIO DE LA ESCENA (novelízalo; no lo copies tal cual):\n' + (borrador ? borrador.slice(0, 1400) : '(no hay borrador)') + '\n\n' +
+    'ESCENA ANTERIOR (enlaza sin saltos bruscos):\n' + resumenPrev.slice(0, 700) + '\n\n' +
+    'REGLAS: tercera persona limitada desde el POV; detalles sensoriales concretos; diálogo natural; tensión creciente; ' +
+    'nada de títulos, resúmenes ni comentarios fuera de la prosa; cierra con un pequeño gancho hacia la escena siguiente. ' +
+    'Devuelve SOLO la prosa.';
+  await generar(SYS_BASE, usr, (t) => {
+    c.contenido = t;
+    guardar();
+    renderPaso10();
+  }, btn, 'Prosa escrita (' + numPalabras(c.contenido) + ' palabras). Sigue con ✨ Continuar o ✨ Pulir.');
+}
+
+async function continuarCapitulo(c, btn) {
+  if (!c.contenido.trim()) { toast('Escribe primero la prosa de la escena.', 'error'); return; }
+  const usr = 'Continúa el siguiente fragmento de novela añadiendo UNAS 200 PALABRAS MÁS, en español. ' +
+    'Mantén exactamente la misma voz, tiempo verbal, punto de vista y personajes. Avanza la acción con diálogo o detalle sensorial; no resumas y no cierres la escena de golpe. ' +
+    'Devuelve SOLO la continuación, sin repetir ni una palabra del texto original y sin títulos ni comentarios.\n\n' +
+    'FRAGMENTO ACTUAL (continúa desde el final):\n"""' + c.contenido.slice(-4000) + '"""';
+  const original = c.contenido;
+  await generar(SYS_BASE, usr, (t) => {
+    c.contenido = original.replace(/\s+$/, '') + '\n\n' + t;
+    guardar();
+    renderPaso10();
+  }, btn, '200 palabras más añadidas.');
+}
+
+async function pulirCapitulo(c, btn) {
+  if (!c.contenido.trim()) { toast('No hay texto que pulir todavía.', 'error'); return; }
+  const es = escenas();
+  const escena = es.find(x => x.id === c.escenaId) || null;
+  const usr = 'Pule el ESTILO del siguiente fragmento de novela manteniendo EXACTAMENTE la misma trama, personajes, punto de vista y hechos. ' +
+    'Mejora el ritmo, los diálogos, las imágenes sensoriales y la tensión dramática; elimina muletillas, repeticiones y frases débiles. ' +
+    'Conserva aproximadamente la misma longitud' + (escena && escena.pov ? ' y la voz del personaje POV: ' + escena.pov : '') + '. ' +
+    'Devuelve SOLO el texto pulido completo, sin comentarios.\n\n' +
+    '"""' + c.contenido.slice(-8000) + '"""';
+  const original = c.contenido;
+  await generar(SYS_BASE, usr, (t) => {
+    c.contenido = t;
+    guardar();
+    renderPaso10();
+  }, btn, 'Estilo y tensión pulidos (' + numPalabras(c.contenido) + ' palabras).');
+}
+
+/* ============================================================
+   GESTIÓN DE ARCHIVOS (100% local, sin nube)
+   ============================================================ */
+function descargarBlob(blob, nombre) {
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = nombre;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 1200);
+}
+
+function nombreArchivo(base, ext) {
+  const d = new Date();
+  const sello = d.getFullYear() + String(d.getMonth() + 1).padStart(2, '0') + String(d.getDate()).padStart(2, '0');
+  return base + '-' + sello + '.' + ext;
+}
+
+function exportarProyecto() {
+  const blob = new Blob([JSON.stringify(estado, null, 2)], { type: 'application/json' });
+  descargarBlob(blob, nombreArchivo('proyecto-novela', 'json'));
+  toast('Proyecto exportado: guárdalo para mover tu novela entre PC y móvil.', 'ok');
+}
+
+function importarProyecto(archivo) {
+  const lector = new FileReader();
+  lector.onload = () => {
+    try {
+      const dato = JSON.parse(String(lector.result));
+      if (!dato || typeof dato !== 'object' || !dato.p1) throw new Error('formato');
+      estado = normalizar(dato);
+      repararEstado();
+      tabP5 = null; tabP7 = null; selP9 = null;
+      guardar();
+      aplicarTema();
+      renderTodo();
+      toast('Proyecto importado: continúa donde lo dejaste. ✓', 'ok');
+    } catch (e) {
+      toast('Ese archivo no es un proyecto válido de Estudio Copo de Nieve (.json exportado por esta app).', 'error');
+    }
+  };
+  lector.onerror = () => toast('No se pudo leer el archivo.', 'error');
+  lector.readAsText(archivo);
+}
+
+function construirNovelaMd() {
+  const L = [];
+  const titulo = estado.p1.premisa.trim()
+    ? estado.p1.premisa.trim().replace(/^./, ch => ch.toUpperCase()).replace(/[.\s]+$/, '')
+    : 'Mi novela';
+  L.push('# ' + titulo, '', '> Novela desarrollada con el Método Copo de Nieve · Estudio Copo de Nieve', '');
+  L.push('## Paso 1 · La Premisa', '', estado.p1.premisa || '—', '');
+  L.push('## Paso 2 · El Párrafo', '', estado.p2.parrafo || '—', '');
+  if (personajes().length) {
+    L.push('## Paso 3 · Personajes Principales', '');
+    for (const p of personajes()) {
+      L.push('### ' + (p.nombre || 'Personaje'), '',
+        '- **Rol:** ' + (p.rol || '—'),
+        '- **Objetivo:** ' + (p.objetivo || '—'),
+        '- **Conflicto:** ' + (p.conflicto || '—'),
+        '- **Epifanía:** ' + (p.epifania || '—'), '',
+        p.resumen || '', '');
+    }
+  }
+  L.push('## Paso 4 · Sinopsis (5 párrafos)', '', estado.p4.sinopsis || '—', '');
+  if (personajes().length) {
+    L.push('## Paso 5 · Sinopsis por personaje', '');
+    for (const p of personajes()) L.push('### ' + (p.nombre || 'Personaje'), '', estado.p5.arcos[p.id] || '—', '');
+  }
+  L.push('## Paso 6 · Sinopsis larga', '', estado.p6.sinopsis || '—', '');
+  if (personajes().length) {
+    L.push('## Paso 7 · Biblia de personajes', '');
+    for (const p of personajes()) L.push('### ' + (p.nombre || 'Personaje'), '', estado.p7.biblias[p.id] || '—', '');
+  }
+  if (escenas().length) {
+    L.push('## Paso 8 · Tabla de escenas', '',
+      '| # | Capítulo | POV | Resumen | Conflicto |',
+      '| --- | --- | --- | --- | --- |');
+    escenas().forEach((e, i) => L.push('| ' + (i + 1) + ' | ' + (e.capitulo || '') + ' | ' + (e.pov || '') + ' | ' + (e.resumen || '') + ' | ' + (e.conflicto || '') + ' |'));
+    L.push('');
+    L.push('## Paso 9 · Borradores de escenas', '');
+    escenas().forEach((e, i) => {
+      const b = estado.p9.borradores[e.id];
+      if (b && b.trim()) L.push('### Escena ' + (i + 1) + ' — ' + (e.resumen || ''), '', b, '');
+    });
+  }
+  const caps = estado.p10.capitulos.filter(c => c.contenido && c.contenido.trim());
+  if (caps.length) {
+    L.push('## Paso 10 · Manuscrito', '');
+    estado.p10.capitulos.forEach((c, i) => {
+      if (!c.contenido || !c.contenido.trim()) return;
+      L.push('### Capítulo ' + (i + 1) + (c.titulo ? ' · ' + c.titulo : ''), '', c.contenido, '');
+    });
+  }
+  return L.join('\n').replace(/\n{3,}/g, '\n\n').trim() + '\n';
+}
+
+function construirNovelaTxt() {
+  return construirNovelaMd()
+    .replace(/^#{1,6}\s*/gm, '')
+    .replace(/\*\*/g, '')
+    .replace(/^>\s*/gm, '')
+    .replace(/^\|(.+)\|$/gm, m => m.slice(1, -1).split('|').map(s => s.trim()).join('  |  '))
+    .replace(/\n{3,}/g, '\n\n')
+    .trim() + '\n';
+}
+
+function descargarNovela(ext) {
+  const esMd = ext === 'md';
+  const texto = esMd ? construirNovelaMd() : construirNovelaTxt();
+  if (!texto.replace(/[-#\n|> ]/g, '').trim()) {
+    toast('Aún no hay contenido: escribe o genera algo en los pasos primero.', 'error');
+    return;
+  }
+  const blob = new Blob([texto], { type: esMd ? 'text/markdown;charset=utf-8' : 'text/plain;charset=utf-8' });
+  descargarBlob(blob, nombreArchivo('novela', ext));
+  toast('Novela descargada en formato ' + ext.toUpperCase() + ' (con los 10 pasos).', 'ok');
+}
+
+/* ============================================================
+   TEMA + ARRANQUE
+   ============================================================ */
+function aplicarTema() {
+  document.documentElement.setAttribute('data-tema', estado.tema === 'light' ? 'light' : 'dark');
+  const btn = $('#btnTema');
+  if (btn) btn.textContent = estado.tema === 'light' ? '🌙 Tema oscuro' : '☀️ Tema claro';
+}
+
+function bindearCabecera() {
+  $('#btnExportar').addEventListener('click', exportarProyecto);
+  $('#btnImportar').addEventListener('click', () => $('#archivo-importar').click());
+  $('#archivo-importar').addEventListener('change', e => {
+    const f = e.target.files && e.target.files[0];
+    if (f) importarProyecto(f);
+    e.target.value = '';
+  });
+  $('#btnDescargar').addEventListener('click', e => {
+    e.stopPropagation();
+    $('#menu-descarga').classList.toggle('abierto');
+  });
+  document.addEventListener('click', e => {
+    if (!e.target.closest('.desplegable')) $('#menu-descarga').classList.remove('abierto');
+  });
+  $('#descargar-md').addEventListener('click', () => { descargarNovela('md'); $('#menu-descarga').classList.remove('abierto'); });
+  $('#descargar-txt').addEventListener('click', () => { descargarNovela('txt'); $('#menu-descarga').classList.remove('abierto'); });
+  $('#btnTema').addEventListener('click', () => {
+    estado.tema = estado.tema === 'light' ? 'dark' : 'light';
+    aplicarTema();
+    guardar();
+  });
+}
+
+function init() {
+  construirSidebar();
+  aplicarTema();
+  bindearCabecera();
+  renderTodo();
+}
+
+if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init);
+else init();
+</script>
+</body>
+</html>

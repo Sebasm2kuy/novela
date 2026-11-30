@@ -49,3 +49,9 @@ La referencia emocional que disparó este regreso fue *Nos vemos después*: huma
 
 
 - [Evaluación de propuestas DeepSeek y Qwen](HISTORIAL_ACTIVO/2026-11-27_EVALUACION_DEEPSEEK_QWEN_CONFLICTO.md) — comparación crítica de las ideas externas y síntesis provisional de las direcciones más fértiles; no fija el conflicto definitivo.
+
+## Herramienta: ❄️ Estudio Copo de Nieve
+
+- **Qué es:** una aplicación web 100 % estática (un solo archivo `index.html`, sin backend ni API keys) para desarrollar novelas con los 10 pasos del Método Copo de Nieve (Snowflake), con IA automática y guardado en el navegador. Es una herramienta opcional de escritura: no modifica el canon, el prompt maestro ni ninguna decisión creativa de esta etapa.
+- **Código fuente:** [ESTUDIO-COPO-DE-NIEVE/index.html](ESTUDIO-COPO-DE-NIEVE/index.html) (con su propia documentación en [ESTUDIO-COPO-DE-NIEVE/README.md](ESTUDIO-COPO-DE-NIEVE/README.md)).
+- **Versión publicada:** https://sebasm2kuy.github.io/novela/copo-de-nieve/ (publicada de forma aditiva en la rama `gh-pages`, sin reemplazar el sitio existente).
