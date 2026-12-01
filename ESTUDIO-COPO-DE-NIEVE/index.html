@@ -55,6 +55,7 @@ body{
 .acciones{display:flex; align-items:center; gap:8px; flex-wrap:wrap}
 .estado-guardado{font-size:12px; font-weight:600; color:var(--exito); opacity:0; transition:opacity .35s; white-space:nowrap}
 .estado-guardado.visible{opacity:1}
+#badge-ia{font-size:15px; line-height:1; cursor:default}
 
 /* ---------- Botones ---------- */
 .btn{
@@ -289,6 +290,7 @@ label{font-size:12px; color:var(--texto-suave); display:block; margin:9px 0 4px;
         <button id="descargar-txt">📄 Texto plano (.txt)</button>
       </div>
     </div>
+    <span id="badge-ia" title="Comprobando estado del servicio de IA gratuito…">⏳</span>
     <button class="btn" id="btnIA" title="Configurar proveedor y clave de IA (opcional)">⚙️ IA</button>
     <button class="btn" id="btnTema" title="Cambiar entre tema oscuro y claro">☀️ Tema claro</button>
   </div>
@@ -511,13 +513,13 @@ function contextoPersonajes() {
 
 /* ============================================================
    IA — llamada directa desde el navegador.
-   1) Si hay clave configurada (⚙️ IA): endpoint compatible con
-      OpenAI (Groq / OpenRouter / Pollinations) con Bearer.
-   2) Sin clave: hasta 3 intentos contra el servicio gratuito
-      text.pollinations.ai (POST → pausa 12 s → POST → pausa →
-      GET), 30 s máximo por intento. El 503 es saturación
-      temporal ("retry after 10s"); el 402 significa que el
-      servicio está pidiendo clave a las apps embebidas.
+   MÉTODO (verificado dic-2026): el endpoint compatible con
+   OpenAI https://text.pollinations.ai/openai SÍ funciona sin
+   clave (user_tier "anonymous", modelo openai-fast, CORS
+   abierto). El endpoint legacy POST / quedó bloqueado (402/503)
+   y por eso se abandonó.
+   Cadena: clave opcional (⚙️ IA) → POST /openai → pausa 8 s →
+   POST /openai → pausa → GET simple sin parámetros.
    Si todo falla, aviso con 🔄 Reintentar y ⚙️ IA.
    ============================================================ */
 function espera(ms) { return new Promise(r => setTimeout(r, ms)); }
@@ -571,11 +573,11 @@ async function llamarIA(systemPrompt, userPrompt) {
     });
   }
 
-  const postLibre = async () => {
+  const postAbierta = async () => {
     const controlador = new AbortController();
-    const temporizador = setTimeout(() => controlador.abort(), 30000);
+    const temporizador = setTimeout(() => controlador.abort(), 40000);
     try {
-      const respuesta = await fetch('https://text.pollinations.ai/', {
+      const respuesta = await fetch('https://text.pollinations.ai/openai', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
@@ -586,25 +588,21 @@ async function llamarIA(systemPrompt, userPrompt) {
         signal: controlador.signal
       });
       if (!respuesta.ok) throw new Error('HTTP ' + respuesta.status);
-      const texto = await respuesta.text();
-      if (!texto || !texto.trim() || esErrorJSON(texto)) throw new Error('error del servicio');
+      const texto = extraerTextoIA(await respuesta.text());
+      if (!texto || !texto.trim()) throw new Error('respuesta vacía');
       return texto.trim();
     } finally {
       clearTimeout(temporizador);
     }
   };
 
-  const getLibre = async () => {
+  const getSimple = async () => {
     const controlador = new AbortController();
-    const temporizador = setTimeout(() => controlador.abort(), 30000);
+    const temporizador = setTimeout(() => controlador.abort(), 40000);
     try {
-      const sys = String(systemPrompt || '').slice(0, 700);
-      const usr = String(userPrompt || '').slice(0, 3800);
-      const consulta = encodeURIComponent(sys + '\n\n' + usr);
-      const anfitrion = encodeURIComponent((location && location.host) || 'estudio-copo-de-nieve');
-      const respuesta = await fetch('https://text.pollinations.ai/' + consulta +
-        '?model=openai-fast&referrer=' + anfitrion + '&seed=' + Math.floor(Math.random() * 100000),
-        { signal: controlador.signal });
+      const sys = String(systemPrompt || '').slice(0, 600);
+      const usr = String(userPrompt || '').slice(0, 3500);
+      const respuesta = await fetch('https://text.pollinations.ai/' + encodeURIComponent(sys + '\n\n' + usr) + '?seed=' + Math.floor(Math.random() * 100000), { signal: controlador.signal });
       if (!respuesta.ok) throw new Error('HTTP ' + respuesta.status);
       const texto = await respuesta.text();
       if (!texto || !texto.trim() || esErrorJSON(texto)) throw new Error('error del servicio');
@@ -614,9 +612,9 @@ async function llamarIA(systemPrompt, userPrompt) {
     }
   };
 
-  intentos.push(postLibre);
-  intentos.push(async () => { await espera(12000); return postLibre(); });
-  intentos.push(async () => { await espera(12000); return getLibre(); });
+  intentos.push(postAbierta);
+  intentos.push(async () => { await espera(8000); return postAbierta(); });
+  intentos.push(async () => { await espera(8000); return getSimple(); });
 
   for (const intento of intentos) {
     try {
@@ -1755,7 +1753,7 @@ function cerrarModalIA() {
 
 function actualizarAyudaIA() {
   const ayuda = {
-    pollinations: 'Sin clave usa el servicio gratuito de text.pollinations.ai (funciona cuando no está saturado). Con clave gratuita de enter.pollinations.ai va mejor. Modelo por defecto: <b>openai-fast</b>.',
+    pollinations: 'Sin clave usa el endpoint gratuito text.pollinations.ai/openai (modelo openai-fast, verificado sin clave). Si a veces se satura, reintenta o consigue clave gratuita en enter.pollinations.ai.',
     groq: 'Crea una clave gratis SIN tarjeta en console.groq.com/keys y pégala arriba. Modelo por defecto: <b>llama-3.3-70b-versatile</b>. Muy rápido y fiable.',
     openrouter: 'Crea una clave gratis en openrouter.ai/keys y pégala arriba. Modelo por defecto: <b>meta-llama/llama-3.3-70b-instruct:free</b> (gratuito).'
   };
@@ -1763,10 +1761,24 @@ function actualizarAyudaIA() {
   if (el) el.innerHTML = ayuda[$('#ia-proveedor').value] || '';
 }
 
+/* Indicador del estado del servicio gratuito (models es solo metadata, barato) */
+async function pingEstadoIA() {
+  const el = $('#badge-ia');
+  if (!el) return;
+  try {
+    const r = await fetch('https://text.pollinations.ai/models', { cache: 'no-store' });
+    if (r.ok) { el.textContent = '🟢'; el.title = 'Servicio de IA gratuito disponible'; }
+    else { el.textContent = '🟡'; el.title = 'IA gratuita saturada ahora (HTTP ' + r.status + '). Prueba en unos minutos o configura una clave en ⚙️ IA.'; }
+  } catch (e) {
+    el.textContent = '🔴'; el.title = 'Sin conexión con el servicio de IA gratuito.';
+  }
+}
+
 function init() {
   construirSidebar();
   aplicarTema();
   bindearCabecera();
+  pingEstadoIA();
   renderTodo();
 }
 
