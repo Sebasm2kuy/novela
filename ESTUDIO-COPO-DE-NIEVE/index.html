@@ -235,6 +235,16 @@ label{font-size:12px; color:var(--texto-suave); display:block; margin:9px 0 4px;
 .toast.error{border-left-color:var(--error)}
 .toast .btn{margin-top:9px}
 
+/* ---------- Modal de configuración IA ---------- */
+.modal-fondo{position:fixed; inset:0; z-index:90; background:rgba(8,10,18,.55); display:none; align-items:center; justify-content:center; padding:18px}
+.modal-fondo.abierto{display:flex}
+.modal-card{
+  background:var(--panel); border:1px solid var(--borde); border-radius:var(--radius);
+  box-shadow:var(--sombra); width:100%; max-width:480px; padding:20px; max-height:88vh; overflow-y:auto;
+}
+.modal-card h3{margin:0 0 8px; font-size:17px}
+.modal-card .mini a{color:var(--acento-fuerte); text-decoration:underline}
+
 /* ---------- Scrollbars ---------- */
 .sidebar::-webkit-scrollbar, #sidebar-lista::-webkit-scrollbar{height:6px; width:6px}
 .sidebar::-webkit-scrollbar-thumb, #sidebar-lista::-webkit-scrollbar-thumb{background:var(--panel-3); border-radius:999px}
@@ -279,10 +289,39 @@ label{font-size:12px; color:var(--texto-suave); display:block; margin:9px 0 4px;
         <button id="descargar-txt">📄 Texto plano (.txt)</button>
       </div>
     </div>
+    <button class="btn" id="btnIA" title="Configurar proveedor y clave de IA (opcional)">⚙️ IA</button>
     <button class="btn" id="btnTema" title="Cambiar entre tema oscuro y claro">☀️ Tema claro</button>
   </div>
 </header>
 <input type="file" id="archivo-importar" accept=".json,application/json" hidden>
+<div id="modal-ia" class="modal-fondo">
+  <div class="modal-card">
+    <h3>⚙️ Configurar IA (opcional)</h3>
+    <div class="mini" style="line-height:1.6">La app usa por defecto el servicio gratuito de IA (text.pollinations.ai), que a veces se satura o pide clave a las apps embebidas. Para disponibilidad garantizada consigue una clave gratuita (sin tarjeta) y pégala aquí. <b>La clave se guarda solo en tu navegador.</b></div>
+    <label>Proveedor</label>
+    <select id="ia-proveedor">
+      <option value="pollinations">Pollinations — gratis sin clave (a veces saturado)</option>
+      <option value="groq">Groq — clave gratis sin tarjeta (recomendado)</option>
+      <option value="openrouter">OpenRouter — modelos gratis con clave</option>
+    </select>
+    <label>Clave de API (opcional)</label>
+    <input type="password" id="ia-clave" placeholder="Pega aquí tu clave gratuita" autocomplete="off">
+    <div class="mini" id="ia-ayuda" style="margin-top:8px; line-height:1.6"></div>
+    <label>Modelo (opcional)</label>
+    <input type="text" id="ia-modelo" placeholder="Por defecto según proveedor">
+    <div class="fila-botones">
+      <button class="btn btn-ia" id="ia-guardar" type="button">💾 Guardar</button>
+      <button class="btn" id="ia-cerrar" type="button">Cerrar</button>
+      <button class="btn btn-mini" id="ia-borrar" type="button">🗑️ Borrar clave</button>
+    </div>
+    <div class="mini" style="margin-top:10px; line-height:1.7">
+      Claves gratuitas (sin tarjeta):<br>
+      · Groq: <a href="https://console.groq.com/keys" target="_blank" rel="noopener">console.groq.com/keys</a><br>
+      · OpenRouter: <a href="https://openrouter.ai/keys" target="_blank" rel="noopener">openrouter.ai/keys</a><br>
+      · Pollinations: <a href="https://enter.pollinations.ai" target="_blank" rel="noopener">enter.pollinations.ai</a>
+    </div>
+  </div>
+</div>
 <div class="layout">
   <aside class="sidebar">
     <div class="progreso">
@@ -346,7 +385,8 @@ const ESTADO_INICIAL = {
   p7:  { biblias: {} },
   p8:  { escenas: [] },
   p9:  { borradores: {} },
-  p10: { capitulos: [] }
+  p10: { capitulos: [] },
+  ia:  { proveedor: 'pollinations', clave: '', modelo: '' }
 };
 
 /* ---------- Utilidades ---------- */
@@ -419,6 +459,10 @@ function repararEstado(obj) {
   }
   if ([1,2,3,4,5,6,7,8,9,10].indexOf(st.pasoActual) === -1) st.pasoActual = 1;
   if (st.tema !== 'light' && st.tema !== 'dark') st.tema = 'dark';
+  if (!st.ia || typeof st.ia !== 'object') st.ia = { proveedor: 'pollinations', clave: '', modelo: '' };
+  if (['pollinations', 'groq', 'openrouter'].indexOf(st.ia.proveedor) === -1) st.ia.proveedor = 'pollinations';
+  st.ia.clave = txt(st.ia.clave);
+  st.ia.modelo = txt(st.ia.modelo);
 }
 
 function cargarEstado() {
@@ -466,13 +510,68 @@ function contextoPersonajes() {
 }
 
 /* ============================================================
-   IA — llamada directa desde el navegador a text.pollinations.ai
-   - 30 s máximo por intento (AbortController)
-   - Si falla o tarda, reintenta UNA vez en silencio con "mistral"
-   - Si también falla, se muestra un aviso amigable con "Reintentar"
+   IA — llamada directa desde el navegador.
+   1) Si hay clave configurada (⚙️ IA): endpoint compatible con
+      OpenAI (Groq / OpenRouter / Pollinations) con Bearer.
+   2) Sin clave: hasta 3 intentos contra el servicio gratuito
+      text.pollinations.ai (POST → pausa 12 s → POST → pausa →
+      GET), 30 s máximo por intento. El 503 es saturación
+      temporal ("retry after 10s"); el 402 significa que el
+      servicio está pidiendo clave a las apps embebidas.
+   Si todo falla, aviso con 🔄 Reintentar y ⚙️ IA.
    ============================================================ */
+function espera(ms) { return new Promise(r => setTimeout(r, ms)); }
+
+function extraerTextoIA(respuesta) {
+  try {
+    const j = JSON.parse(respuesta);
+    const t = j && j.choices && j.choices[0] && j.choices[0].message && j.choices[0].message.content;
+    return typeof t === 'string' ? t : '';
+  } catch (e) { return String(respuesta || ''); }
+}
+
+function esErrorJSON(texto) {
+  return /"status"\s*:\s*(4|5)\d\d/.test(String(texto || '').slice(0, 200));
+}
+
 async function llamarIA(systemPrompt, userPrompt) {
-  const intento = async (model) => {
+  const mensajes = [{ role: 'system', content: systemPrompt }, { role: 'user', content: userPrompt }];
+  const cfg = estado.ia || {};
+  const clave = String(cfg.clave || '').trim();
+  const intentos = [];
+
+  if (clave) {
+    const proveedores = {
+      groq: { url: 'https://api.groq.com/openai/v1/chat/completions', modelo: 'llama-3.3-70b-versatile' },
+      openrouter: { url: 'https://openrouter.ai/api/v1/chat/completions', modelo: 'meta-llama/llama-3.3-70b-instruct:free' },
+      pollinations: { url: 'https://text.pollinations.ai/openai', modelo: 'openai-fast' }
+    };
+    const p = proveedores[cfg.proveedor] || proveedores.pollinations;
+    intentos.push(async () => {
+      const controlador = new AbortController();
+      const temporizador = setTimeout(() => controlador.abort(), 30000);
+      try {
+        const respuesta = await fetch(p.url, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + clave },
+          body: JSON.stringify({
+            messages: mensajes,
+            model: (cfg.modelo || p.modelo),
+            seed: Math.floor(Math.random() * 100000)
+          }),
+          signal: controlador.signal
+        });
+        if (!respuesta.ok) throw new Error('HTTP ' + respuesta.status);
+        const texto = extraerTextoIA(await respuesta.text());
+        if (!texto || !texto.trim()) throw new Error('respuesta vacía');
+        return texto.trim();
+      } finally {
+        clearTimeout(temporizador);
+      }
+    });
+  }
+
+  const postLibre = async () => {
     const controlador = new AbortController();
     const temporizador = setTimeout(() => controlador.abort(), 30000);
     try {
@@ -480,33 +579,52 @@ async function llamarIA(systemPrompt, userPrompt) {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          messages: [
-            { role: 'system', content: systemPrompt },
-            { role: 'user', content: userPrompt }
-          ],
-          model: model,
+          messages: mensajes,
+          model: 'openai-fast',
           seed: Math.floor(Math.random() * 100000)
         }),
         signal: controlador.signal
       });
       if (!respuesta.ok) throw new Error('HTTP ' + respuesta.status);
       const texto = await respuesta.text();
-      if (!texto || !texto.trim()) throw new Error('respuesta vacía');
+      if (!texto || !texto.trim() || esErrorJSON(texto)) throw new Error('error del servicio');
       return texto.trim();
     } finally {
       clearTimeout(temporizador);
     }
   };
-  try {
-    return await intento('openai');
-  } catch (e1) {
-    /* Reintento automático y silencioso con mistral */
+
+  const getLibre = async () => {
+    const controlador = new AbortController();
+    const temporizador = setTimeout(() => controlador.abort(), 30000);
     try {
-      return await intento('mistral');
-    } catch (e2) {
-      return null;
+      const sys = String(systemPrompt || '').slice(0, 700);
+      const usr = String(userPrompt || '').slice(0, 3800);
+      const consulta = encodeURIComponent(sys + '\n\n' + usr);
+      const anfitrion = encodeURIComponent((location && location.host) || 'estudio-copo-de-nieve');
+      const respuesta = await fetch('https://text.pollinations.ai/' + consulta +
+        '?model=openai-fast&referrer=' + anfitrion + '&seed=' + Math.floor(Math.random() * 100000),
+        { signal: controlador.signal });
+      if (!respuesta.ok) throw new Error('HTTP ' + respuesta.status);
+      const texto = await respuesta.text();
+      if (!texto || !texto.trim() || esErrorJSON(texto)) throw new Error('error del servicio');
+      return texto.trim();
+    } finally {
+      clearTimeout(temporizador);
     }
+  };
+
+  intentos.push(postLibre);
+  intentos.push(async () => { await espera(12000); return postLibre(); });
+  intentos.push(async () => { await espera(12000); return getLibre(); });
+
+  for (const intento of intentos) {
+    try {
+      const resultado = await intento();
+      if (resultado) return resultado;
+    } catch (e) { /* siguiente intento */ }
   }
+  return null;
 }
 
 /* Envoltorio con estado de carga, errores amigables y botón "Reintentar" */
@@ -518,7 +636,7 @@ async function generar(systemPrompt, userPrompt, alListo, btn, msgOk) {
   const texto = await llamarIA(systemPrompt, userPrompt);
   if (btn) { btn.disabled = false; btn.innerHTML = original; }
   if (texto === null) {
-    toast('La IA no respondió (revisa tu conexión o inténtalo en un rato).', 'error', true);
+    toast('La IA gratuita no respondió (el servicio está saturado o pide clave a las apps embebidas). Pulsa 🔄 Reintentar, espera unos minutos, o configura una clave gratuita en ⚙️ IA (2 min, sin tarjeta).', 'error', 'ia');
     return null;
   }
   const limpio = limpiarRespuesta(texto);
@@ -529,7 +647,7 @@ async function generar(systemPrompt, userPrompt, alListo, btn, msgOk) {
 }
 
 /* ---------- Avisos (toasts) ---------- */
-function toast(msg, tipo, conReintento) {
+function toast(msg, tipo, extra) {
   const cont = $('#toasts');
   if (!cont) return;
   const div = document.createElement('div');
@@ -537,7 +655,9 @@ function toast(msg, tipo, conReintento) {
   const span = document.createElement('div');
   span.textContent = msg;
   div.appendChild(span);
-  if (conReintento && ultimaAccion) {
+  const quiereReintentar = extra === true || extra === 'reintentar' || extra === 'ia';
+  const quiereConfig = extra === 'ia';
+  if (quiereReintentar && ultimaAccion) {
     const b = document.createElement('button');
     b.className = 'btn btn-mini';
     b.type = 'button';
@@ -545,8 +665,16 @@ function toast(msg, tipo, conReintento) {
     b.addEventListener('click', () => { div.remove(); ultimaAccion(); });
     div.appendChild(b);
   }
+  if (quiereConfig) {
+    const c = document.createElement('button');
+    c.className = 'btn btn-mini';
+    c.type = 'button';
+    c.textContent = '⚙️ Configurar IA';
+    c.addEventListener('click', () => { div.remove(); abrirModalIA(); });
+    div.appendChild(c);
+  }
   cont.appendChild(div);
-  setTimeout(() => { div.style.opacity = '0'; setTimeout(() => { div.remove(); }, 450); }, conReintento ? 15000 : 4200);
+  setTimeout(() => { div.style.opacity = '0'; setTimeout(() => { div.remove(); }, 450); }, extra ? 15000 : 4200);
 }
 
 /* ---------- Barra lateral y progreso ---------- */
@@ -1591,6 +1719,48 @@ function bindearCabecera() {
     aplicarTema();
     guardar();
   });
+  $('#btnIA').addEventListener('click', abrirModalIA);
+  $('#ia-proveedor').addEventListener('change', actualizarAyudaIA);
+  $('#ia-guardar').addEventListener('click', () => {
+    estado.ia.proveedor = $('#ia-proveedor').value;
+    estado.ia.clave = $('#ia-clave').value.trim();
+    estado.ia.modelo = $('#ia-modelo').value.trim();
+    guardar();
+    cerrarModalIA();
+    toast(estado.ia.clave ? 'Configuración de IA guardada ✓' : 'Guardado sin clave: se usará el servicio gratuito (a veces saturado).', 'ok');
+  });
+  $('#ia-borrar').addEventListener('click', () => {
+    estado.ia.clave = '';
+    $('#ia-clave').value = '';
+    guardar();
+    toast('Clave borrada de este navegador.', 'ok');
+  });
+  $('#ia-cerrar').addEventListener('click', cerrarModalIA);
+  $('#modal-ia').addEventListener('click', e => { if (e.target === $('#modal-ia')) cerrarModalIA(); });
+  document.addEventListener('keydown', e => { if (e.key === 'Escape') cerrarModalIA(); });
+}
+
+function abrirModalIA() {
+  $('#ia-proveedor').value = estado.ia.proveedor || 'pollinations';
+  $('#ia-clave').value = estado.ia.clave || '';
+  $('#ia-modelo').value = estado.ia.modelo || '';
+  actualizarAyudaIA();
+  $('#modal-ia').classList.add('abierto');
+}
+
+function cerrarModalIA() {
+  const m = $('#modal-ia');
+  if (m) m.classList.remove('abierto');
+}
+
+function actualizarAyudaIA() {
+  const ayuda = {
+    pollinations: 'Sin clave usa el servicio gratuito de text.pollinations.ai (funciona cuando no está saturado). Con clave gratuita de enter.pollinations.ai va mejor. Modelo por defecto: <b>openai-fast</b>.',
+    groq: 'Crea una clave gratis SIN tarjeta en console.groq.com/keys y pégala arriba. Modelo por defecto: <b>llama-3.3-70b-versatile</b>. Muy rápido y fiable.',
+    openrouter: 'Crea una clave gratis en openrouter.ai/keys y pégala arriba. Modelo por defecto: <b>meta-llama/llama-3.3-70b-instruct:free</b> (gratuito).'
+  };
+  const el = $('#ia-ayuda');
+  if (el) el.innerHTML = ayuda[$('#ia-proveedor').value] || '';
 }
 
 function init() {
